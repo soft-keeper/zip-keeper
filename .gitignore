@@ -1,0 +1,23 @@
+# Build output (keep generated binaries out of the repository)
+bin/
+obj/
+/dist/
+/_vendor_dl/
+artifacts/
+TestResults/
+
+# Local test runs and screenshot scratch space
+/_uitest/
+/_scratch*/
+/screenshots/
+*.log
+
+# IDE / user-specific files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg

@@ -1,0 +1,53 @@
+<Window xmlns:helpers="clr-namespace:ZipKeeper.Helpers"
+        x:Class="ZipKeeper.Dialogs.MessageDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="提示" Width="470" SizeToContent="Height" MaxHeight="620"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource AppFont}" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
+        helpers:WindowBehaviors.CloseOnEscape="True">
+    <Border Margin="16" Background="White" CornerRadius="10" BorderBrush="#D2DCE8" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="5" Opacity="0.24" Color="#12233A"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="50"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                    <Border x:Name="KindBadge" Width="22" Height="22" CornerRadius="11" Background="#1F7FE5" VerticalAlignment="Center">
+                        <TextBlock x:Name="KindGlyph" Text="i" Foreground="White" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe UI"/>
+                    </Border>
+                    <TextBlock x:Name="TitleText" Text="提示" FontSize="15" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+                <Button Style="{StaticResource DialogCloseButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Click="SecondaryButton_Click" ToolTip="关闭">
+                    <Path Data="M 0 0 L 9 9 M 9 0 L 0 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Button>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="20,0,20,8">
+                <StackPanel>
+                    <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="13.5" LineHeight="22" Foreground="#26313F"/>
+                    <Border x:Name="DetailBorder" Background="#F5F8FB" BorderBrush="#E3EAF2" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,12,0,0" Visibility="Collapsed">
+                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBox x:Name="DetailText" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" Foreground="#536174" TextWrapping="Wrap" IsTabStop="False"/>
+                        </ScrollViewer>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="#F7F9FC" BorderBrush="#E6ECF3" BorderThickness="0,1,0,0" CornerRadius="0,0,10,10" Padding="20,12">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="SecondaryButton" Content="取消" Style="{StaticResource SecondaryButtonStyle}" Click="SecondaryButton_Click" Margin="0,0,10,0"/>
+                    <Button x:Name="PrimaryButton" Content="确定" Style="{StaticResource PrimaryButtonStyle}" Click="PrimaryButton_Click" IsDefault="True"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

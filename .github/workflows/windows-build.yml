@@ -1,0 +1,81 @@
+name: Windows Build
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (app + installer)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '5.0.x'
+
+      - name: Run core tests
+        run: dotnet run --project tests\ZipKeeperCoreTests\ZipKeeperCoreTests.csproj -c Release
+
+      - name: Install Inno Setup
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          )
+          $hasIscc = [bool]($candidates | Where-Object { Test-Path $_ }) -or [bool](Get-Command iscc.exe -ErrorAction SilentlyContinue)
+          if (-not $hasIscc) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Publish, sign and build installer
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1 -Version 1.0.0
+
+      - name: Verify build outputs
+        run: |
+          $required = @(
+            'dist\ZipKeeper\ZipKeeper.exe',
+            'dist\ZipKeeper-win-x64.zip'
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) { throw "Missing build output: $file" }
+          }
+          $setup = Get-ChildItem 'dist\ZipKeeper-Setup-*-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $setup) { throw 'Missing installer output in dist\' }
+          $version = (Get-Item 'dist\ZipKeeper\ZipKeeper.exe').VersionInfo.FileVersion
+          Write-Host "ZipKeeper FileVersion: $version"
+          Write-Host "Installer: $($setup.Name) ($($setup.Length) bytes)"
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZipKeeper-windows
+          if-no-files-found: error
+          path: |
+            dist/ZipKeeper-win-x64.zip
+            dist/ZipKeeper-Setup-*-x64.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ZipKeeper-win-x64.zip
+            dist/ZipKeeper-Setup-*-x64.exe
+          generate_release_notes: true

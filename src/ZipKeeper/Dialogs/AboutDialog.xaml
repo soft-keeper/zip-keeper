@@ -1,0 +1,64 @@
+<Window xmlns:helpers="clr-namespace:ZipKeeper.Helpers"
+        x:Class="ZipKeeper.Dialogs.AboutDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="关于" Width="500" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="{StaticResource AppFont}" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
+        helpers:WindowBehaviors.CloseOnEscape="True">
+    <Border Margin="16" Background="White" CornerRadius="10" BorderBrush="#D2DCE8" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="5" Opacity="0.24" Color="#12233A"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="50"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <TextBlock Text="关于" FontSize="15" FontWeight="Bold" Margin="20,0,0,0" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource DialogCloseButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Click="CloseButton_Click" ToolTip="关闭">
+                    <Path Data="M 0 0 L 9 9 M 9 0 L 0 9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Button>
+            </Grid>
+
+            <StackPanel Grid.Row="1" Margin="24,4,24,18">
+                <StackPanel Orientation="Horizontal">
+                    <Image Source="pack://application:,,,/Assets/app_256.png" Width="58" Height="58" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <StackPanel Margin="14,2,0,0">
+                        <TextBlock Text="ZipKeeper" FontSize="19" FontWeight="Bold" Foreground="#1C2C42"/>
+                        <TextBlock Text="版本 1.0.0 · Windows 桌面压缩文件管理器" FontSize="12.5" Foreground="#738094" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" LineHeight="22" Foreground="#465467"
+                           Text="本程序是面向 Windows 平台的桌面压缩文件管理器，使用 WPF 与 C# 编写，支持浏览、创建、解压、添加、删除、重命名、搜索 ZIP、7Z、TAR、TAR.GZ 等常见压缩包，并提供图片压缩、视频压缩与 PDF 压缩工具。"/>
+                <Border Background="#F5F8FC" BorderBrush="#E2EAF3" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock FontSize="12.5" Foreground="#465467">
+                            <Run Text="项目主页：" /><Hyperlink NavigateUri="https://github.com/soft-keeper/zip-keeper" RequestNavigate="Link_RequestNavigate"
+                                                                  Foreground="#1A73E8" ToolTip="在浏览器中打开 https://github.com/soft-keeper/zip-keeper">https://github.com/soft-keeper/zip-keeper</Hyperlink>
+                        </TextBlock>
+                        <TextBlock Margin="0,5,0,0" FontSize="12.5" Foreground="#465467">
+                            <Run Text="问题反馈：" /><Hyperlink NavigateUri="https://github.com/soft-keeper/zip-keeper/issues" RequestNavigate="Link_RequestNavigate"
+                                                                  Foreground="#1A73E8" ToolTip="在浏览器中打开 https://github.com/soft-keeper/zip-keeper/issues">https://github.com/soft-keeper/zip-keeper/issues</Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Background="#F5F8FC" BorderBrush="#E2EAF3" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="开源组件与许可" FontWeight="Bold" Foreground="#2A3B50" Margin="0,0,0,4"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#657387" LineHeight="19"
+                                   Text="压缩与解压引擎使用 7-Zip（GNU LGPL）；视频压缩内置 FFmpeg（GPLv3 构建）；PDF 压缩内置 qpdf（Apache License 2.0）。全部组件随程序提供，许可证已附带于 Tools 目录，无需安装任何额外软件。"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <Border Grid.Row="2" Background="#F7F9FC" BorderBrush="#E6ECF3" BorderThickness="0,1,0,0" CornerRadius="0,0,10,10" Padding="20,12">
+                <Button Content="确定" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" Click="CloseButton_Click" IsDefault="True"/>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
