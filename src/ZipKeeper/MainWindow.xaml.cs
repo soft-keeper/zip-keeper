@@ -46,7 +46,7 @@ namespace ZipKeeper
 
         private readonly SevenZipService _zip = new SevenZipService();
         private readonly AppSettings _settings;
-        private readonly string? _startupPath;
+        private readonly StartupCommand _startupCommand;
         private readonly ObservableCollection<BrowserItem> _items = new ObservableCollection<BrowserItem>();
         private readonly ObservableCollection<FolderNode> _treeRoots = new ObservableCollection<FolderNode>();
         private readonly Stack<LocationState> _backStack = new Stack<LocationState>();
@@ -78,12 +78,12 @@ namespace ZipKeeper
         private bool _detailsCollapsed;
         private bool _initialized;
         private ContextMenu _itemContextMenu = null!;
-        private MenuItem _ctxOpen = null!, _ctxExtract = null!, _ctxRename = null!, _ctxDelete = null!, _ctxZip = null!, _ctxCopyPath = null!, _ctxLocate = null!;
+        private MenuItem _ctxOpen = null!, _ctxExtractHere = null!, _ctxExtractFolder = null!, _ctxExtract = null!, _ctxRename = null!, _ctxDelete = null!, _ctxZip = null!, _ctxCopyPath = null!, _ctxLocate = null!;
 
-        public MainWindow(string? startupPath = null)
+        public MainWindow(StartupCommand? command = null)
         {
             InitializeComponent();
-            _startupPath = startupPath;
+            _startupCommand = command ?? new StartupCommand();
             _settings = SettingsService.Load();
             _searchRecursive = _settings.RecursiveSearch;
             _searchCaseSensitive = _settings.CaseSensitiveSearch;
@@ -228,21 +228,29 @@ namespace ZipKeeper
         {
             try
             {
-                if (!string.IsNullOrWhiteSpace(_startupPath))
+                if (_startupCommand.Action == StartupAction.OpenPath)
                 {
-                    if (Directory.Exists(_startupPath))
+                    var startupPath = _startupCommand.Path;
+                    if (!string.IsNullOrWhiteSpace(startupPath))
                     {
-                        NavigateToFsFolder(_startupPath!, false);
-                        return;
+                        if (Directory.Exists(startupPath))
+                        {
+                            NavigateToFsFolder(startupPath!, false);
+                            return;
+                        }
+                        if (File.Exists(startupPath) && FormatUtils.IsOpenableArchive(startupPath!))
+                        {
+                            if (await OpenArchiveAsync(startupPath!)) return;
+                        }
+                        else if (File.Exists(startupPath))
+                        {
+                            OpenWithShell(startupPath!);
+                        }
                     }
-                    if (File.Exists(_startupPath) && FormatUtils.IsOpenableArchive(_startupPath!))
-                    {
-                        if (await OpenArchiveAsync(_startupPath!)) return;
-                    }
-                    else if (File.Exists(_startupPath))
-                    {
-                        OpenWithShell(_startupPath!);
-                    }
+                }
+                else if (_startupCommand.Action != StartupAction.Default)
+                {
+                    if (await TryRunStartupActionAsync()) return;
                 }
 
                 if (_settings.RestoreLastLocation && !string.IsNullOrWhiteSpace(_settings.LastArchivePath) &&
@@ -258,6 +266,204 @@ namespace ZipKeeper
                 ShowToast("初始化失败：" + ex.Message, true);
                 try { NavigateToFsFolder(GetDefaultStartFolder(), false); } catch { /* ignore */ }
             }
+        }
+
+        private async Task<bool> TryRunStartupActionAsync()
+        {
+            switch (_startupCommand.Action)
+            {
+                case StartupAction.ExtractHere:
+                case StartupAction.ExtractFolder:
+                    return await RunStartupArchiveExtractAsync(_startupCommand.Path, _startupCommand.Action == StartupAction.ExtractFolder);
+                case StartupAction.ExtractTo:
+                    return await RunStartupExtractToAsync(_startupCommand.Path);
+                case StartupAction.Compress:
+                    return await RunStartupCompressAsync(_startupCommand.Path);
+                case StartupAction.NewArchiveInFolder:
+                    return await RunStartupNewArchiveAsync(_startupCommand.Path);
+                default:
+                    return false;
+            }
+        }
+
+        private bool TryResolveStartupArchivePath(string? rawPath, out string archivePath)
+        {
+            archivePath = "";
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                ShowToast("缺少压缩包路径参数。", true);
+                return false;
+            }
+            try { archivePath = Path.GetFullPath(rawPath.Trim().Trim('"')); }
+            catch
+            {
+                ShowToast("无效的压缩包路径：" + rawPath, true);
+                return false;
+            }
+            if (!File.Exists(archivePath))
+            {
+                ShowToast("找不到压缩包：" + archivePath, true);
+                return false;
+            }
+            if (!FormatUtils.IsOpenableArchive(archivePath))
+            {
+                ShowToast("不支持的压缩包格式：" + Path.GetFileName(archivePath), true);
+                return false;
+            }
+            return true;
+        }
+
+        private static string GetQuickExtractDestination(string archivePath, bool separateFolder)
+        {
+            var parent = Path.GetDirectoryName(archivePath) ?? "";
+            if (!separateFolder) return parent;
+            var baseName = DialogHelpers.GetArchiveBaseName(archivePath);
+            if (string.IsNullOrWhiteSpace(baseName)) baseName = Path.GetFileNameWithoutExtension(archivePath);
+            return Path.Combine(parent, baseName);
+        }
+
+        private async Task<bool> RunStartupArchiveExtractAsync(string? rawPath, bool separateFolder)
+        {
+            if (!TryResolveStartupArchivePath(rawPath, out var archivePath)) return false;
+            var destination = GetQuickExtractDestination(archivePath, separateFolder);
+            try
+            {
+                await ExecuteExtractWithPasswordAsync(new ExtractOptions
+                {
+                    ArchivePath = archivePath,
+                    DestinationDirectory = destination,
+                    Password = "",
+                    OverwriteExisting = true,
+                }, "正在解压", $"正在解压“{Path.GetFileName(archivePath)}”...");
+                ShowToast("已解压到：" + destination);
+                if (Directory.Exists(destination)) NavigateToFsFolder(destination, false);
+                return true;
+            }
+            catch (OperationCanceledException)
+            {
+                ShowToast("已取消解压。");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                MessageDialog.Error(this, "解压失败", "无法解压“" + Path.GetFileName(archivePath) + "”。", ex.Message);
+                return false;
+            }
+        }
+
+        private async Task<bool> RunStartupExtractToAsync(string? rawPath)
+        {
+            if (!TryResolveStartupArchivePath(rawPath, out var archivePath)) return false;
+            if (!await OpenArchiveAsync(archivePath)) return false;
+            await ExtractToAsync();
+            return true;
+        }
+
+        private async Task<bool> RunStartupCompressAsync(string? rawPath)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath))
+            {
+                ShowToast("缺少要压缩的文件或文件夹路径。", true);
+                return false;
+            }
+            string full;
+            try { full = Path.GetFullPath(rawPath.Trim().Trim('"')); }
+            catch
+            {
+                ShowToast("无效的路径：" + rawPath, true);
+                return false;
+            }
+            if (!File.Exists(full) && !Directory.Exists(full))
+            {
+                ShowToast("找不到文件或文件夹：" + full, true);
+                return false;
+            }
+            var parent = Directory.Exists(full)
+                ? Path.GetDirectoryName(full.TrimEnd('\\', '/'))
+                : Path.GetDirectoryName(full);
+            if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) parent = GetDefaultStartFolder();
+            NavigateToFsFolder(parent!, false, selectFullPath: full);
+            var created = await CreateNewArchiveWithSourcesAsync(new List<string> { full });
+            if (_mode == BrowseMode.FileSystem)
+                ApplyCurrentListing(selectFullPath: created ?? full);
+            return true;
+        }
+
+        private async Task<bool> RunStartupNewArchiveAsync(string? rawFolder)
+        {
+            var folder = rawFolder;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                folder = GetDefaultStartFolder();
+            }
+            else
+            {
+                try { folder = Path.GetFullPath(folder.Trim().Trim('"')); }
+                catch
+                {
+                    ShowToast("无效的文件夹路径：" + folder, true);
+                    return false;
+                }
+                if (File.Exists(folder)) folder = Path.GetDirectoryName(folder);
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                {
+                    ShowToast("找不到文件夹：" + (folder ?? rawFolder), true);
+                    return false;
+                }
+            }
+            NavigateToFsFolder(folder!, false);
+            await NewArchiveAsync();
+            return true;
+        }
+
+        private async Task QuickExtractArchiveAsync(string archivePath, bool separateFolder)
+        {
+            if (!File.Exists(archivePath) || !FormatUtils.IsOpenableArchive(archivePath))
+            {
+                ShowToast("不支持的压缩包格式。", true);
+                return;
+            }
+            var parent = Path.GetDirectoryName(archivePath) ?? "";
+            var destination = GetQuickExtractDestination(archivePath, separateFolder);
+            try
+            {
+                await ExecuteExtractWithPasswordAsync(new ExtractOptions
+                {
+                    ArchivePath = archivePath,
+                    DestinationDirectory = destination,
+                    Password = "",
+                    OverwriteExisting = true,
+                }, "正在解压", $"正在解压“{Path.GetFileName(archivePath)}”...");
+                ShowToast("已解压到：" + destination);
+                if (_settings.OpenFolderAfterExtract) DialogHelpers.OpenDirectory(destination);
+                if (_mode == BrowseMode.FileSystem &&
+                    string.Equals(Path.GetFullPath(_fsFolder).TrimEnd('\\'), Path.GetFullPath(parent).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                {
+                    ApplyCurrentListing();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                ShowToast("已取消解压。");
+            }
+            catch (Exception ex)
+            {
+                MessageDialog.Error(this, "解压失败", ex.Message);
+            }
+        }
+
+        private string? GetSingleSelectedArchivePath()
+        {
+            var selection = GetNonParentSelection();
+            if (selection.Count != 1 || selection[0].IsDirectory) return null;
+            var path = selection[0].FileSystemPath ?? selection[0].FullPath;
+            return FormatUtils.IsOpenableArchive(path) ? path : null;
+        }
+
+        private async Task OpenArchiveAndExtractToAsync(string archivePath)
+        {
+            if (await OpenArchiveAsync(archivePath))
+                await ExtractToAsync();
         }
 
         private static string GetDefaultStartFolder()
@@ -1411,7 +1617,7 @@ namespace ZipKeeper
                 await CreateNewArchiveWithSourcesAsync(paths);
         }
 
-        private async Task CreateNewArchiveWithSourcesAsync(List<string> sources)
+        private async Task<string?> CreateNewArchiveWithSourcesAsync(List<string> sources)
         {
             string? suggested = null;
             try
@@ -1434,8 +1640,10 @@ namespace ZipKeeper
             var dialog = new NewArchiveDialog(sources, suggested) { Owner = this };
             if (dialog.ShowDialog() == true)
             {
-                await CreateArchiveFromDialogAsync(dialog);
+                if (await CreateArchiveFromDialogAsync(dialog))
+                    return dialog.ArchivePath;
             }
+            return null;
         }
 
         private async Task NewArchiveAsync()
@@ -1455,7 +1663,7 @@ namespace ZipKeeper
             }
         }
 
-        private async Task CreateArchiveFromDialogAsync(NewArchiveDialog dialog)
+        private async Task<bool> CreateArchiveFromDialogAsync(NewArchiveDialog dialog)
         {
             try
             {
@@ -1476,14 +1684,30 @@ namespace ZipKeeper
                 {
                     await OpenArchiveAsync(dialog.ArchivePath);
                 }
+                else if (_mode == BrowseMode.FileSystem)
+                {
+                    try
+                    {
+                        var dir = Path.GetDirectoryName(Path.GetFullPath(dialog.ArchivePath));
+                        if (!string.IsNullOrEmpty(dir) &&
+                            string.Equals(Path.GetFullPath(_fsFolder).TrimEnd('\\'), Path.GetFullPath(dir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                        {
+                            ApplyCurrentListing(selectFullPath: dialog.ArchivePath);
+                        }
+                    }
+                    catch { /* refreshing the list is best-effort */ }
+                }
+                return true;
             }
             catch (OperationCanceledException)
             {
                 ShowToast("已取消创建压缩包。");
+                return false;
             }
             catch (Exception ex)
             {
                 MessageDialog.Error(this, "创建压缩包失败", ex.Message);
+                return false;
             }
         }
 
@@ -1772,7 +1996,26 @@ namespace ZipKeeper
                 return mi;
             }
             _ctxOpen = Make("打开", async (_, _) => { if (_selectedItem != null) await ActivateItemAsync(_selectedItem); });
-            _ctxExtract = Make("解压到...", async (_, _) => await ExtractToAsync());
+            _ctxExtractHere = Make("解压到当前文件夹", async (_, _) =>
+            {
+                var archive = GetSingleSelectedArchivePath();
+                if (archive != null) await QuickExtractArchiveAsync(archive, false);
+            });
+            _ctxExtractFolder = Make("解压到同名文件夹", async (_, _) =>
+            {
+                var archive = GetSingleSelectedArchivePath();
+                if (archive != null) await QuickExtractArchiveAsync(archive, true);
+            });
+            _ctxExtract = Make("解压到...", async (_, _) =>
+            {
+                if (_mode == BrowseMode.Archive)
+                {
+                    await ExtractToAsync();
+                    return;
+                }
+                var archive = GetSingleSelectedArchivePath();
+                if (archive != null) await OpenArchiveAndExtractToAsync(archive);
+            });
             _ctxRename = Make("重命名...", async (_, _) => await RenameSelectionAsync(), "F2");
             _ctxDelete = Make("删除", async (_, _) => await DeleteSelectionAsync(), "Delete");
             _ctxZip = Make("添加到新压缩包...", async (_, _) =>
@@ -1788,6 +2031,8 @@ namespace ZipKeeper
             });
 
             _itemContextMenu.Items.Add(_ctxOpen);
+            _itemContextMenu.Items.Add(_ctxExtractHere);
+            _itemContextMenu.Items.Add(_ctxExtractFolder);
             _itemContextMenu.Items.Add(_ctxExtract);
             _itemContextMenu.Items.Add(new Separator());
             _itemContextMenu.Items.Add(_ctxZip);
@@ -1810,6 +2055,8 @@ namespace ZipKeeper
                 _ctxOpen.Visibility = Visibility.Visible;
                 _ctxOpen.IsEnabled = count == 1;
                 _ctxOpen.Header = count == 1 && selection[0].IsDirectory ? "打开文件夹" : "打开（解压后查看）";
+                _ctxExtractHere.Visibility = Visibility.Collapsed;
+                _ctxExtractFolder.Visibility = Visibility.Collapsed;
                 _ctxExtract.Visibility = Visibility.Visible;
                 _ctxExtract.IsEnabled = count > 0;
                 _ctxExtract.Header = count > 1 ? $"解压选中的 {count} 个项目到..." : "解压到...";
@@ -1824,10 +2071,20 @@ namespace ZipKeeper
             }
             else
             {
+                var singleArchive = count == 1 && !selection[0].IsDirectory && FormatUtils.IsOpenableArchive(selection[0].FullPath);
                 _ctxOpen.Visibility = Visibility.Visible;
                 _ctxOpen.IsEnabled = count == 1;
-                _ctxOpen.Header = count == 1 && selection[0].IsDirectory ? "打开文件夹" : count == 1 && FormatUtils.IsOpenableArchive(selection[0].FullPath) ? "用 ZipKeeper 打开" : "打开";
-                _ctxExtract.Visibility = Visibility.Collapsed;
+                _ctxOpen.Header = count == 1 && selection[0].IsDirectory ? "打开文件夹" : singleArchive ? "用 ZipKeeper 打开" : "打开";
+                _ctxExtractHere.Visibility = singleArchive ? Visibility.Visible : Visibility.Collapsed;
+                _ctxExtractFolder.Visibility = singleArchive ? Visibility.Visible : Visibility.Collapsed;
+                _ctxExtract.Visibility = singleArchive ? Visibility.Visible : Visibility.Collapsed;
+                _ctxExtract.IsEnabled = singleArchive;
+                _ctxExtract.Header = "解压到...";
+                if (singleArchive)
+                {
+                    var baseName = DialogHelpers.GetArchiveBaseName(selection[0].Name);
+                    _ctxExtractFolder.Header = string.IsNullOrWhiteSpace(baseName) ? "解压到同名文件夹" : $"解压到“{baseName}”文件夹";
+                }
                 _ctxZip.Visibility = Visibility.Visible;
                 _ctxZip.IsEnabled = count > 0;
                 _ctxRename.Visibility = Visibility.Visible;
@@ -2176,12 +2433,27 @@ namespace ZipKeeper
             _searchCaseSensitive = _settings.CaseSensitiveSearch;
             UpdateAdvancedMenuState();
             SettingsService.Save(_settings);
+
+            var integrationError = false;
+            try
+            {
+                var shell = new ShellIntegrationService();
+                shell.Apply(dialog.AssociateArchives, dialog.ShellContextMenu, ShellIntegrationService.CurrentExecutablePath);
+            }
+            catch (Exception ex)
+            {
+                integrationError = true;
+                MessageDialog.Error(this, "资源管理器集成设置失败", "无法更新文件关联或右键菜单。", ex.Message);
+            }
+
             if (_searchActive)
             {
                 _searchQuery = SearchBox.Text.Trim();
                 ApplyCurrentListing();
             }
-            ShowToast("设置已保存");
+            if (integrationError) ShowToast("设置已保存，但资源管理器集成更新失败。", true);
+            else if (dialog.AssociateArchives) ShowToast("设置已保存，已启用压缩包文件关联");
+            else ShowToast("设置已保存");
         }
 
         private void ShowFeedback()
@@ -2193,7 +2465,7 @@ namespace ZipKeeper
                 : "当前压缩包：未打开";
             var diagnostics = string.Join("\n", new[]
             {
-                "程序：ZipKeeper 1.0.0（WPF / .NET 5 · 自包含版）",
+                "程序：ZipKeeper " + AppInfo.Version + "（WPF / .NET 5 · 自包含版）",
                 "系统：" + Environment.OSVersion.VersionString + " · " + (Environment.Is64BitOperatingSystem ? "64 位" : "32 位"),
                 "内置 7-Zip：" + SafeSevenZipPath(),
                 archivePart,

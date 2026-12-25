@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 using ZipKeeper.Helpers;
 using ZipKeeper.Models;
 using ZipKeeper.Services;
@@ -448,6 +449,121 @@ namespace ZipKeeperCoreTests
                 var decRes = await MediaToolsService.CompressPdfAsync(pdfEnc, pdfDec, MediaToolsService.PdfPresets[0], qpdf, "secret123");
                 Check(File.Exists(pdfDec) && decRes.OutputBytes > 500, "Encrypted PDF compressed with password");
             }
+
+            // ---------------------------------------------------------- Explorer shell integration (isolated registry root)
+            Console.WriteLine("\n[15] Explorer shell integration (isolated test registry root)");
+            var testRegistryRoot = "Software\\ZipKeeperTests\\" + Guid.NewGuid().ToString("N");
+            var shell = new ShellIntegrationService(testRegistryRoot);
+            var fakeExe = Path.Combine(root, "ZipKeeper.exe");
+            File.WriteAllText(fakeExe, "stub");
+            var fakeExeFull = Path.GetFullPath(fakeExe);
+            try
+            {
+                shell.EnableAssociations(fakeExe);
+                Check(shell.AreAssociationsEnabled(), "Associations report enabled after registration");
+                Check(string.Equals(shell.GetRegisteredExecutablePath(), fakeExeFull, StringComparison.OrdinalIgnoreCase), "Registered executable path parsed from ProgID command");
+                Check(shell.MatchesCurrentExecutable(fakeExe), "Registered executable matches current path");
+                using (var command = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\ZipKeeper.Archive\shell\open\command"))
+                    Check(command?.GetValue("") as string == "\"" + fakeExeFull + "\" \"%1\"", "ProgID open command uses quoted exe and %1");
+                using (var capabilities = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\ZipKeeper\Capabilities"))
+                    Check(capabilities?.GetValue("ApplicationName") as string == "ZipKeeper", "Capabilities application name registered");
+                using (var fileAssociations = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\ZipKeeper\Capabilities\FileAssociations"))
+                    Check(fileAssociations?.GetValue(".zip") as string == "ZipKeeper.Archive" &&
+                          fileAssociations?.GetValue(".7z") as string == "ZipKeeper.Archive" &&
+                          fileAssociations?.GetValue(".rar") as string == "ZipKeeper.Archive", "Capabilities file associations registered");
+                using (var registeredApps = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\RegisteredApplications"))
+                    Check(registeredApps?.GetValue("ZipKeeper") as string == testRegistryRoot + @"\ZipKeeper\Capabilities", "RegisteredApplications entry written");
+                var allExtensionsRegistered = true;
+                foreach (var ext in ShellIntegrationService.ArchiveExtensions)
+                {
+                    using var extKey = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\" + ext);
+                    using var openWith = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\" + ext + @"\OpenWithProgids");
+                    if (extKey?.GetValue("") as string != "ZipKeeper.Archive" || openWith?.GetValue("ZipKeeper.Archive") == null)
+                        allExtensionsRegistered = false;
+                }
+                Check(allExtensionsRegistered, "All archive extensions registered for Open With and best-effort default");
+                using (var applications = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\Applications\ZipKeeper.exe\shell\open\command"))
+                    Check(applications?.GetValue("") as string == "\"" + fakeExeFull + "\" \"%1\"", "Open With application entry registered");
+
+                shell.EnableContextMenu(fakeExe);
+                Check(shell.IsContextMenuEnabled(), "Context menu reports enabled after registration");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip\shell\ZipKeeperOpen\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" \"%1\"", "Archive open-with-ZipKeeper verb registered");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip\shell\ZipKeeperExtractHere\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" --extract-here \"%1\"", "Archive extract-here verb registered");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.7z\shell\ZipKeeperExtractFolder\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" --extract-folder \"%1\"", "Archive extract-folder verb registered");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.rar\shell\ZipKeeperExtractTo\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" --extract-to \"%1\"", "Archive extract-to verb registered");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\*\shell\ZipKeeperCompress\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" --compress \"%1\"", "File compress verb registered");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\Directory\shell\ZipKeeperCompress\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" --compress \"%1\"", "Folder compress verb registered");
+                using (var verb = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\Directory\Background\shell\ZipKeeperNew\command"))
+                    Check(verb?.GetValue("") as string == "\"" + fakeExeFull + "\" --new-archive \"%V\"", "Folder background new-archive verb registered");
+                Check(string.Equals(shell.GetContextMenuExecutablePath(), fakeExeFull, StringComparison.OrdinalIgnoreCase), "Context menu executable path parsed");
+
+                shell.Apply(false, false, fakeExe);
+                Check(!shell.AreAssociationsEnabled(), "Associations disabled after Apply(false, false)");
+                Check(!shell.IsContextMenuEnabled(), "Context menu disabled after Apply(false, false)");
+                Check(Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\ZipKeeper.Archive") == null, "ProgID key removed on disable");
+                Check(Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\Applications\ZipKeeper.exe") == null, "Open With application key removed on disable");
+                Check(Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\ZipKeeper\Capabilities") == null, "Capabilities key removed on disable");
+                using (var registeredApps = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\RegisteredApplications"))
+                    Check(registeredApps?.GetValue("ZipKeeper") == null, "RegisteredApplications entry removed on disable");
+                using (var openWith = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip\OpenWithProgids"))
+                    Check(openWith?.GetValue("ZipKeeper.Archive") == null, "OpenWithProgids entry removed on disable");
+                using (var extKey = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip"))
+                    Check((extKey?.GetValue("") as string) != "ZipKeeper.Archive", "Best-effort default association removed on disable");
+                Check(Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip\shell\ZipKeeperExtractHere") == null, "Archive extract verb keys removed on disable");
+                Check(Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\*\shell\ZipKeeperCompress") == null, "File compress verb removed on disable");
+                Check(Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\Directory\Background\shell\ZipKeeperNew") == null, "Folder background verb removed on disable");
+
+                // Existing per-user default for an extension must not be clobbered or removed.
+                using (var foreign = Registry.CurrentUser.CreateSubKey(testRegistryRoot + @"\Classes\.zip"))
+                    foreign.SetValue("", "OtherApp.Zip");
+                shell.EnableAssociations(fakeExe);
+                using (var extKey = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip"))
+                    Check(extKey?.GetValue("") as string == "OtherApp.Zip", "Existing per-user extension default preserved");
+                shell.DisableAssociations();
+                using (var extKey = Registry.CurrentUser.OpenSubKey(testRegistryRoot + @"\Classes\.zip"))
+                    Check(extKey?.GetValue("") as string == "OtherApp.Zip", "Foreign extension default preserved after disable");
+
+                Check(ShellIntegrationService.ExtractExecutableFromCommand("\"C:\\A B\\ZipKeeper.exe\" \"%1\"") == @"C:\A B\ZipKeeper.exe", "Command executable parser handles quoted paths and spaces");
+                Check(ShellIntegrationService.ExtractExecutableFromCommand("ZipKeeper.exe --open") == "ZipKeeper.exe", "Command executable parser handles unquoted paths");
+            }
+            finally
+            {
+                try { Registry.CurrentUser.DeleteSubKeyTree(testRegistryRoot, false); } catch { /* ignore */ }
+                try { Registry.CurrentUser.DeleteSubKeyTree("Software\\ZipKeeperTests", false); } catch { /* ignore */ }
+            }
+
+            // ---------------------------------------------------------- Startup argument parsing
+            Console.WriteLine("\n[16] Startup argument parsing");
+            var argCases = new (string[] Args, StartupAction Action, string? Path)[]
+            {
+                (new[] { @"C:\demo.zip" }, StartupAction.OpenPath, @"C:\demo.zip"),
+                (new[] { "--extract-here", @"C:\a b.zip" }, StartupAction.ExtractHere, @"C:\a b.zip"),
+                (new[] { "--extract-folder", @"C:\c.7z" }, StartupAction.ExtractFolder, @"C:\c.7z"),
+                (new[] { "--extract-to", @"C:\d.rar" }, StartupAction.ExtractTo, @"C:\d.rar"),
+                (new[] { "--compress", @"C:\folder with space" }, StartupAction.Compress, @"C:\folder with space"),
+                (new[] { "--new-archive", @"C:\out" }, StartupAction.NewArchiveInFolder, @"C:\out"),
+                (new[] { "--extract-here=C:\\inline.zip" }, StartupAction.ExtractHere, @"C:\inline.zip"),
+                (new[] { "--register-associations" }, StartupAction.RegisterAssociations, null),
+                (new[] { "--register-context-menu" }, StartupAction.RegisterContextMenu, null),
+                (new[] { "--unregister-shell" }, StartupAction.UnregisterShell, null),
+            };
+            foreach (var c in argCases)
+            {
+                var parsed = StartupArgumentParser.Parse(c.Args);
+                Check(parsed.Action == c.Action && parsed.Path == c.Path, $"Parsed {string.Join(" ", c.Args)} -> {c.Action}");
+            }
+            var headlessParsed = StartupArgumentParser.Parse(new[] { "--register-shell" });
+            Check(headlessParsed.IsHeadless && !StartupArgumentParser.Parse(new[] { "--extract-here", "x.zip" }).IsHeadless, "Headless flag only set for registration switches");
+            var noArgs = StartupArgumentParser.Parse(Array.Empty<string>());
+            Check(noArgs.Action == StartupAction.Default && noArgs.Path == null, "No arguments -> default startup");
+            var unknown = StartupArgumentParser.Parse(new[] { "--unknown" });
+            Check(unknown.Action == StartupAction.Default, "Unknown switch -> default startup");
 
             // ---------------------------------------------------------- Bundled sample archive (read-only)
             Console.WriteLine("\n[12] Bundled sample archive (read-only)");

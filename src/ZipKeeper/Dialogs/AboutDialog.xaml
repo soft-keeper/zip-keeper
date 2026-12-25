@@ -30,7 +30,7 @@
                     <Image Source="pack://application:,,,/Assets/app_256.png" Width="58" Height="58" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel Margin="14,2,0,0">
                         <TextBlock Text="ZipKeeper" FontSize="19" FontWeight="Bold" Foreground="#1C2C42"/>
-                        <TextBlock Text="版本 1.0.0 · Windows 桌面压缩文件管理器" FontSize="12.5" Foreground="#738094" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="VersionText" Text="版本 1.1.0 · Windows 桌面压缩文件管理器" FontSize="12.5" Foreground="#738094" Margin="0,6,0,0"/>
                     </StackPanel>
                 </StackPanel>
                 <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" LineHeight="22" Foreground="#465467"

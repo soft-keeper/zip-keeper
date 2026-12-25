@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Navigation;
+using ZipKeeper.Helpers;
 
 namespace ZipKeeper.Dialogs
 {
@@ -10,6 +11,7 @@ namespace ZipKeeper.Dialogs
         public AboutDialog()
         {
             InitializeComponent();
+            VersionText.Text = $"版本 {AppInfo.Version} · Windows 桌面压缩文件管理器";
         }
 
         private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

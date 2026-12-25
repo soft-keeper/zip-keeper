@@ -23,6 +23,10 @@
   - 加密包自动提示输入密码（7Z 头加密 / ZIP 内容加密）；
   - 双击压缩包内文件：解压到临时目录并用默认程序打开。
 - **文件系统浏览**：左侧快捷入口（联系人、链接、视频、搜索、图片、文档、下载、桌面、此电脑与磁盘）、历史前进/后退、双击 ZIP 在 ZipKeeper 中打开、删除文件到回收站、重命名、新建压缩包。
+- **文件关联与资源管理器右键菜单**：设置中可注册/取消压缩包文件关联（.zip、.7z、.rar、.tar、.gz、.tgz、.bz2、.xz、.iso、.cab、.wim、.arj、.lzh）与资源管理器右键菜单，全部写入当前用户（HKCU），无需管理员权限：
+  - 压缩包右键：用 ZipKeeper 打开、解压到当前文件夹、解压到同名文件夹、解压到指定文件夹...；
+  - 文件/文件夹右键：压缩到 ZipKeeper 压缩包...；文件夹空白处右键：在此处新建 ZipKeeper 压缩包...；
+  - 应用内列表右键同步提供“解压到当前文件夹 / 解压到同名文件夹 / 解压到...”。
 - **搜索**：当前目录即时过滤；“高级”支持递归整包搜索与区分大小写；清空输入即恢复列表。
 - **排序与视图**：点击表头切换升/降序（文件夹始终在前）；支持详细信息、大图标、列表三种视图并保持选择同步。
 - **全部内置的本地压缩工具**（无需任何额外软件）：
@@ -41,7 +45,7 @@
 | --- | --- |
 | ![工具箱](docs/screenshots/toolbox.png) | ![新建压缩包](docs/screenshots/new-archive.png) |
 
-| 解压到 | 设置（全部内置组件） |
+| 解压到 | 设置（常规、资源管理器集成与内置组件） |
 | --- | --- |
 | ![解压到](docs/screenshots/extract-dialog.png) | ![设置](docs/screenshots/settings.png) |
 
@@ -59,7 +63,7 @@
 
 发布好的自包含版本位于 `dist\ZipKeeper\`（也可直接分发/解压 `dist\ZipKeeper-win-x64.zip`；Windows 10/11 x64，无需安装 .NET 运行时或任何第三方软件）：
 
-> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.0.0-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
+> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.0-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
 
 ```powershell
 # 直接启动（无参数时进入“下载”等文件夹浏览）
@@ -76,13 +80,38 @@
 也可以运行 Inno Setup 生成的安装程序：
 
 ```powershell
-.\dist\ZipKeeper-Setup-1.0.0-x64.exe
+.\dist\ZipKeeper-Setup-1.1.0-x64.exe
 ```
 
 - 默认按当前用户安装到 `%LOCALAPPDATA%\Programs\ZipKeeper`，无需管理员权限；
+- 安装向导“资源管理器集成”任务中默认勾选“关联压缩包文件”与“添加资源管理器右键菜单”，卸载时自动清理；
 - 自动创建开始菜单快捷方式，可选创建桌面快捷方式；
 - 通过 Windows“应用和功能”或安装目录下的 `unins000.exe` 卸载；
 - 安装程序与主程序默认使用项目内置的自签名开发证书签名，便于小范围安装体验；首次使用可先执行 `installer\trust-dev-cert.ps1` 让当前用户信任该证书（详见“Windows 安装程序与签名”）。
+
+### 文件关联与资源管理器右键菜单
+
+- **安装版**：按安装向导中的“资源管理器集成”任务默认启用关联与右键菜单。
+- **便携版 / 随时调整**：右上角菜单 → 设置... → “资源管理器集成”，勾选“关联压缩包文件”和/或“添加资源管理器右键菜单”，点击“保存设置”。注册表项会指向当前运行的 `ZipKeeper.exe` 路径。
+- **Windows 10/11 默认程序**：系统不允许程序静默抢占默认应用。启用关联后若双击压缩包仍由其他程序打开，请在设置中点击“打开 Windows 默认应用设置”（或 系统设置 → 应用 → 默认应用），将 `.zip`、`.7z` 等文件类型设为 ZipKeeper；ZipKeeper 也会出现在“打开方式”列表中。
+- **右键菜单项**：
+  - 压缩包：`用 ZipKeeper 打开`、`解压到当前文件夹`、`解压到同名文件夹`、`解压到指定文件夹...`；
+  - 文件 / 文件夹：`压缩到 ZipKeeper 压缩包...`；
+  - 文件夹空白处：`在此处新建 ZipKeeper 压缩包...`。
+  - Windows 11 中传统注册表菜单位于右键菜单的“显示更多选项”（Shift+F10）中。
+- **快捷解压**（右键菜单与应用内“解压到当前文件夹 / 解压到同名文件夹”）使用覆盖模式写入目标目录且不弹确认；需要选择覆盖策略时请使用“解压到...”。
+- **相关命令行参数**（资源管理器与安装程序使用）：
+
+| 参数 | 作用 |
+| --- | --- |
+| `--extract-here <压缩包>` | 解压到压缩包所在文件夹（当前文件夹） |
+| `--extract-folder <压缩包>` | 解压到压缩包同名的子文件夹 |
+| `--extract-to <压缩包>` | 打开压缩包并显示“解压到”对话框 |
+| `--compress <文件或文件夹>` | 打开新建压缩包对话框并预填该项 |
+| `--new-archive <文件夹>` | 在该文件夹中新建压缩包 |
+| `--register-associations` / `--unregister-associations` | 无界面注册 / 取消压缩包文件关联 |
+| `--register-context-menu` / `--unregister-context-menu` | 无界面注册 / 取消资源管理器右键菜单 |
+| `--register-shell` / `--unregister-shell` | 无界面同时注册 / 取消以上两项 |
 
 也可以用资源管理器把压缩包拖到窗口，或按 `Ctrl+O` / 点击右上角菜单“打开压缩包...”。
 
@@ -159,7 +188,7 @@ python tools\generate_assets.py
 
 ## Windows 安装程序与签名
 
-安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.0.0-x64.exe`。
+安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.0-x64.exe`。
 
 ### 安装程序构建
 
@@ -179,7 +208,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1
 
 | 参数 | 说明 |
 | --- | --- |
-| `-Version 1.0.0` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
+| `-Version 1.1.0` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
 | `-SkipPublish` | 复用 `dist\ZipKeeper\` 中已发布的文件，跳过 `dotnet publish` |
 | `-SkipSign` | 跳过主程序与安装程序签名（无需 Windows SDK / 证书） |
 | `-SkipPortableZip` | 不生成 `dist\ZipKeeper-win-x64.zip` |
@@ -222,7 +251,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\trust-dev-cert.ps1
 
 - 触发条件：推送到 `main`、提交 Pull Request、推送 `v*` 标签，或在 Actions 页面手动运行 `workflow_dispatch`
 - 构建流程：检出代码 → 安装 .NET 5 SDK → 运行核心服务测试 → 安装 Inno Setup 6（如缺少）→ 执行 `installer\build.ps1` 完成自包含发布、签名、便携版 zip 与安装程序编译
-- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.0.0-x64.exe`）
+- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.0-x64.exe`）
 - 发布 Release：推送 `v*` 标签时自动创建 GitHub Release 并附加上述 Windows 构建产物
 
 ## 自动化测试
@@ -233,7 +262,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\trust-dev-cert.ps1
 dotnet run --project tests/ZipKeeperCoreTests/ZipKeeperCoreTests.csproj -c Debug
 ```
 
-当前共 63 项检查，全部通过：
+当前共 109 项检查，全部通过：
 
 - ZIP / 7Z / TAR.GZ 创建与列表解析、中文及空格文件名、文件夹大小聚合与空目录；
 - 全部解压、按选中文件/文件夹解压、压缩包测试；
@@ -244,6 +273,7 @@ dotnet run --project tests/ZipKeeperCoreTests/ZipKeeperCoreTests.csproj -c Debug
 - 图片压缩（缩放至 600px、高质量重编码、体积减小）；
 - **内置 FFmpeg 视频压缩**：生成测试视频、时长探测、压缩后体积减小且时长保持、进度到 100%；
 - **内置 qpdf PDF 压缩**：无损压缩体积变小、强力方案可用、进度到 100%、输出为有效 PDF、加密 PDF 无密码抛出 `PdfPasswordException`、带密码压缩成功；
+- **资源管理器集成（隔离的测试注册表根，不触碰真实 HKCU\Software\Classes）**：文件关联 ProgID、OpenWithProgids、默认应用 Capabilities、RegisteredApplications、右键菜单各动词命令、启用/取消清理、保留已有用户级扩展名默认值、命令行解析；
 - 内置示例压缩包 `samples\demo.zip` 的只读校验（解析根目录与解压大小）。
 
 ### 2. 界面烟雾测试（UIAutomation，需要可交互桌面）
@@ -254,7 +284,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\ui_smoke.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\ui_smoke.ps1 -Exe "$PWD\dist\ZipKeeper\ZipKeeper.exe"
 ```
 
-当前共 62 项界面检查，全部通过（Debug 版与发布版分别运行；发布版在**清空 PATH（仅保留 Windows 系统目录）**的环境下运行，证明不依赖本机安装工具）：
+当前共 65 项界面检查，全部通过（Debug 版与发布版分别运行；发布版在**清空 PATH（仅保留 Windows 系统目录）**的环境下运行，证明不依赖本机安装工具）：
 
 - 启动加载压缩包、标题/地址栏/状态栏/详情栏；
 - 进入文件夹、历史后退/前进、返回上层；
@@ -265,7 +295,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\ui_smoke.ps1 -Exe "$PW
 - `F2` 重命名 + `Delete` 删除确认与执行；
 - “添加文件到压缩包”原生文件选择框流程并刷新列表；
 - 工具箱 → “测试压缩包”完整性测试结果弹窗；
-- 设置、关于（含 Esc 关闭）、反馈；
+- 设置（含文件关联开关、右键菜单开关与默认应用设置按钮）、关于（含 Esc 关闭）、反馈；
 - 图片压缩对话框；
 - **视频压缩对话框端到端**：用内置 FFmpeg 生成测试视频 → 在界面点击“开始压缩” → 输出文件存在且小于源文件；
 - **PDF 压缩对话框端到端**：生成测试 PDF → 在界面点击“开始压缩” → 输出文件存在且小于源文件；
@@ -284,9 +314,9 @@ src\ZipKeeper\
   App.xaml(.cs)               应用入口、全局资源、未处理异常兜底
   Resources\Theme.xaml        调色板、按钮/输入框/下拉框/菜单/滚动条/进度条/滑块等 Fluent 风格样式
   Models\                     ArchiveEntry、ArchiveListing、BrowserItem、FolderNode 等模型
-  Services\                   SevenZipService、ArchiveBrowserService、ImageCompressor、MediaToolsService、AppSettings
+  Services\                   SevenZipService、ArchiveBrowserService、ImageCompressor、MediaToolsService、AppSettings、ShellIntegrationService
   Dialogs\                    解压、新建压缩包、工具箱、图片/视频/PDF 压缩、设置、反馈、关于、消息与输入弹窗
-  Helpers\                    格式化、路径工具、转换器、Esc 行为、可观察对象基类
+  Helpers\                    格式化、路径工具、转换器、Esc 行为、可观察对象基类、StartupArguments 命令行解析
   Assets\                     应用图标（ICO/PNG）与生成的位图图标
   Tools\7z\                   内置 7-Zip 25.01 引擎（7z.exe、7z.dll、License.txt）
   Tools\ffmpeg\               内置 FFmpeg 静态构建（ffmpeg.exe、LICENSE.txt）
@@ -303,7 +333,7 @@ installer\trust-dev-cert.ps1  当前用户信任/移除开发证书
 installer\certs\             默认自签名开发证书（PFX 与 CER）
 dist\ZipKeeper\               发布好的自包含 Windows x64 程序（含全部引擎）
 dist\ZipKeeper-win-x64.zip    同一份发布目录的压缩包
-dist\ZipKeeper-Setup-1.0.0-x64.exe  Inno Setup 生成的 Windows 安装程序
+dist\ZipKeeper-Setup-1.1.0-x64.exe  Inno Setup 生成的 Windows 安装程序
 ```
 
 ## 实现说明与已知限制
@@ -324,4 +354,5 @@ dist\ZipKeeper-Setup-1.0.0-x64.exe  Inno Setup 生成的 Windows 安装程序
 - **字体与渲染**：界面使用 Windows 自带的 `Microsoft YaHei UI` / `Segoe UI`；未打包额外字体文件。
 - **广告位**：无任何广告、赞助位或跳转链接。
 - **窗口与 DPI**：清单声明 PerMonitorV2；启动时按工作区限制初始大小；拦截 `WM_GETMINMAXINFO` 使最大化严格适配任务栏工作区（已由界面测试断言）。
-- **默认启动**：无参数启动时，如果设置中开启“恢复上次打开的压缩包”且上次退出时正处于某压缩包内，则重新打开它（若带密码无法静默恢复则回退到文件夹浏览）；否则进入“下载”文件夹（不存在则回退桌面/文档）。
+- **文件关联与右键菜单**：全部写入 `HKCU\Software`（`Software\Classes\ZipKeeper.Archive`、`Software\Classes\.<ext>\OpenWithProgids`、`Software\Classes\.<ext>\shell\ZipKeeper*`、`Software\Classes\*\shell\ZipKeeperCompress`、`Software\Classes\Directory\shell\ZipKeeperCompress`、`Software\Classes\Directory\Background\shell\ZipKeeperNew`、`Software\RegisteredApplications`、`Software\ZipKeeper\Capabilities`），无需管理员权限。禁用或卸载时仅清理 ZipKeeper 自己的键值，不覆盖已有的用户级扩展名默认值；安装程序通过 `--register-associations` / `--register-context-menu` 与 `--unregister-shell` 调用同一套实现。Windows 10/11 的默认程序（UserChoice）受系统保护，程序会尝试补齐用户级 `.ext` 默认值并登记到系统“默认应用”能力列表，最终默认项可能仍需用户在系统设置中确认。快捷解压（右键菜单/应用内）使用覆盖模式且不弹确认；需要选择覆盖策略时请使用“解压到...”。所有关联/右键动词均为单选触发（`MultiSelectModel=Single`）。
+- **默认启动**：无参数启动时，如果设置中开启“恢复上次打开的压缩包”且上次退出时正处于某压缩包内，则重新打开它（若带密码无法静默恢复则回退到文件夹浏览）；否则进入“下载”文件夹（不存在则回退桌面/文档）。带 `--extract-here` / `--extract-folder` / `--extract-to` / `--compress` / `--new-archive` 启动时先执行对应操作；无界面注册参数（`--register-*` / `--unregister-*`）不创建窗口，直接以退出码 0/1 结束。

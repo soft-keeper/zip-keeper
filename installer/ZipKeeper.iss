@@ -1,5 +1,5 @@
-#ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+﻿#ifndef MyAppVersion
+  #define MyAppVersion "1.1.0"
 #endif
 
 #define MyAppName "ZipKeeper"
@@ -43,6 +43,8 @@ AllowNoIcons=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "associations"; Description: "关联压缩包文件（.zip、.7z、.rar 等，仅当前用户）"; GroupDescription: "资源管理器集成："
+Name: "contextmenu"; Description: "添加资源管理器右键菜单（打开、解压、压缩到压缩包等）"; GroupDescription: "资源管理器集成："
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -52,4 +54,9 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-associations"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: associations
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-context-menu"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated runasoriginaluser; Tasks: contextmenu
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--unregister-shell"; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveZipKeeperShellIntegration"

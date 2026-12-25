@@ -499,6 +499,12 @@ try {
         Check ($null -ne $settingsDlg) "Settings dialog opens"
         if ($null -ne $settingsDlg) {
             Capture-Fg (Join-Path $shotDir "11-settings.png")
+            $assocCheck = Find-El $settingsDlg "AssociationCheck"
+            $menuCheck = Find-El $settingsDlg "ContextMenuCheck"
+            $defaultAppsBtn = Find-El $settingsDlg "OpenDefaultAppsButton"
+            Check ($null -ne $assocCheck) "Settings dialog has archive association toggle"
+            Check ($null -ne $menuCheck) "Settings dialog has context menu toggle"
+            Check ($null -ne $defaultAppsBtn) "Settings dialog has default apps settings button"
             $cancelBtn = Find-Button $settingsDlg "^取消$"
             if ($null -ne $cancelBtn) { Invoke-El $cancelBtn }
             Start-Sleep -Milliseconds 350
