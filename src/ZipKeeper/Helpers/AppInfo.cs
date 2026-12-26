@@ -9,7 +9,7 @@ namespace ZipKeeper.Helpers
             get
             {
                 var version = typeof(AppInfo).Assembly.GetName().Version;
-                return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.1.0";
+                return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "1.1.1";
             }
         }
     }

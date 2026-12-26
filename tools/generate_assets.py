@@ -595,33 +595,27 @@ def build_file_icons():
     return out
 
 
+APP_ICON_SOURCE = os.path.join(ROOT, "assets", "zip-keeper.png")
+
+
 def app_icon():
-    c = new()
-    # rounded square background
-    shape_grad(c, (4, 4, 124, 124), [(0.0, hex_rgb("#6ED0FF")), (0.45, hex_rgb("#2A8DF5")), (1.0, hex_rgb("#0B48B8"))], radius=26)
-    gloss_band(c, (10, 8, 118, 62), radius=20, alpha=70)
-    d = ImageDraw.Draw(c)
-    rr(d, (4, 4, 124, 124), 26, outline=(255, 255, 255, 140), width=2)
-    # archive box
-    shadow(c, (24, 34, 104, 106), radius=12, offset=(0, 3), blur=3, alpha=70)
-    shape_grad(c, (24, 30, 104, 58), [(0.0, hex_rgb("#D9F3FF")), (1.0, hex_rgb("#69B7FF"))], radius=10)
-    shape_grad(c, (22, 48, 106, 108), [(0.0, hex_rgb("#9BDEFF")), (0.4, hex_rgb("#38A5FF")), (1.0, hex_rgb("#0C5CD2"))], radius=12)
-    gloss_band(c, (26, 51, 102, 72), radius=8, alpha=60)
-    rr(d, (22, 48, 106, 108), 12, outline=(5, 48, 128, 180), width=1.8)
-    line(d, [(26, 56), (102, 56)], (6, 50, 130, 130), 2)
-    # white card
-    shape_grad(c, (31, 62, 52, 90), [(0.0, (255, 255, 255)), (1.0, (220, 240, 255))], radius=4)
-    line(d, [(36, 70), (47, 70)], (68, 143, 230, 220), 2)
-    line(d, [(36, 78), (45, 78)], (68, 143, 230, 220), 2)
-    # red zipper
-    shape_grad(c, (58, 48, 70, 108), [(0.0, (255, 197, 98)), (0.5, (245, 86, 62)), (1.0, (196, 30, 40))], radius=4)
-    for y in range(50, 106, 7):
-        line(d, [(56, y), (72, y)], (255, 244, 218, 235), 2.2)
-    shape_grad(c, (57, 62, 71, 82), [(0.0, (255, 252, 232)), (0.5, (255, 215, 105)), (1.0, (228, 152, 20))], radius=4)
-    rr(d, (57, 62, 71, 82), 4, outline=(135, 72, 10, 180), width=1.2)
-    # sparkle
-    poly(d, [(101, 16), (104, 25), (113, 28), (104, 31), (101, 40), (98, 31), (89, 28), (98, 25)], fill=(255, 250, 214, 250))
-    return c
+    """Builds the app icon from assets/zip-keeper.png with a rounded-square
+    silhouette (kept transparent outside the corners for small sizes)."""
+    img = Image.open(APP_ICON_SOURCE).convert("RGBA")
+    side = min(img.size)
+    if img.size != (side, side):
+        left = (img.width - side) // 2
+        top = (img.height - side) // 2
+        img = img.crop((left, top, left + side, top + side))
+    size = W * S
+    img = img.resize((size, size), Image.LANCZOS)
+    mask = Image.new("L", (size * 2, size * 2), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, size * 2 - 1, size * 2 - 1), radius=int(round(size * 2 * 0.22)), fill=255
+    )
+    mask = mask.resize((size, size), Image.LANCZOS)
+    img.putalpha(mask)
+    return img
 
 
 def main():
