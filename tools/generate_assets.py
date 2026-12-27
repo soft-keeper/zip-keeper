@@ -3,11 +3,13 @@
 All icons are drawn in a 128x128 design space at 4x supersampling and then
 downsampled with LANCZOS for crisp edges. Run from the repository root:
     python tools/generate_assets.py
+An optional path to an alternate app icon source can be passed as the first argument.
 """
 from __future__ import annotations
 
 import math
 import os
+import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -595,11 +597,13 @@ def build_file_icons():
     return out
 
 
-APP_ICON_SOURCE = os.path.join(ROOT, "assets", "zip-keeper.png")
+APP_ICON_SOURCE = os.path.join(ROOT, "assets", "zip-keeper-new.png")
+if len(sys.argv) > 1:
+    APP_ICON_SOURCE = os.path.abspath(sys.argv[1])
 
 
 def app_icon():
-    """Builds the app icon from assets/zip-keeper.png with a rounded-square
+    """Builds the app icon from assets/zip-keeper-new.png with a rounded-square
     silhouette (kept transparent outside the corners for small sizes)."""
     img = Image.open(APP_ICON_SOURCE).convert("RGBA")
     side = min(img.size)

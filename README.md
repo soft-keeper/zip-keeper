@@ -66,7 +66,7 @@
 
 发布好的自包含版本位于 `dist\ZipKeeper\`（也可直接分发/解压 `dist\ZipKeeper-win-x64.zip`；Windows 10/11 x64，无需安装 .NET 运行时或任何第三方软件）：
 
-> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.3-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
+> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.4-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
 
 ```powershell
 # 直接启动（无参数时进入“下载”等文件夹浏览）
@@ -83,7 +83,7 @@
 也可以运行 Inno Setup 生成的安装程序：
 
 ```powershell
-.\dist\ZipKeeper-Setup-1.1.3-x64.exe
+.\dist\ZipKeeper-Setup-1.1.4-x64.exe
 ```
 
 - 默认按当前用户安装到 `%LOCALAPPDATA%\Programs\ZipKeeper`，无需管理员权限；
@@ -183,7 +183,7 @@ dotnet publish src/ZipKeeper/ZipKeeper.csproj -c Release -r win-x64 --self-conta
 
 # 构建 Windows 11 现代右键菜单扩展（原生 DLL + 稀疏 MSIX）到指定目录
 powershell -NoProfile -ExecutionPolicy Bypass -File src\ZipKeeper.ShellExtension\build.ps1 `
-  -Version 1.1.3 -OutputDir dist\ZipKeeper
+  -Version 1.1.4 -OutputDir dist\ZipKeeper
 ```
 
 > `dotnet build` / `dotnet publish` 本身不编译原生 ShellExtension；完整发布与安装包构建请使用 `installer\build.ps1`，它会自动编译 `ZipKeeper.ShellExtension.dll`、打包并签名 `ZipKeeper.ShellExtension.msix`，再一并写入 `dist\ZipKeeper\`、便携版 zip 与安装程序。
@@ -194,7 +194,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File src\ZipKeeper.ShellExtension
 python tools\generate_assets.py
 ```
 
-> 应用图标由 `assets\zip-keeper.png` 生成（圆角方形、透明边角），输出 `src\ZipKeeper\Assets\app.ico`（16/24/32/48/64/128/256 多尺寸）、`app_256.png` 与 `logo.png`。替换源图后重新运行脚本即可同步更新窗口图标、exe 内嵌图标、安装程序图标以及标题栏/关于窗口中的图标。
+> 应用图标由 `assets\zip-keeper-new.png` 生成（圆角方形、透明边角），输出 `src\ZipKeeper\Assets\app.ico`（16/24/32/48/64/128/256 多尺寸）、`app_256.png` 与 `logo.png`。替换源图后重新运行脚本即可同步更新窗口图标、exe 内嵌图标、安装程序图标以及标题栏/关于窗口中的图标；也可以传入其他源图路径，例如 `python tools\generate_assets.py assets\zip-keeper.png`。
 
 > 内置二进制下载来源（仅开发时获取，已提交在 `src\ZipKeeper\Tools\`）：
 > - FFmpeg：`https://registry.npmmirror.com/@ffmpeg-installer/win32-x64/-/win32-x64-4.1.0.tgz`
@@ -203,7 +203,7 @@ python tools\generate_assets.py
 
 ## Windows 安装程序与签名
 
-安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.3-x64.exe`。
+安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.4-x64.exe`。
 
 ### 安装程序构建
 
@@ -223,7 +223,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1
 
 | 参数 | 说明 |
 | --- | --- |
-| `-Version 1.1.3` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
+| `-Version 1.1.4` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
 | `-SkipPublish` | 复用 `dist\ZipKeeper\` 中已发布的文件，跳过 `dotnet publish` |
 | `-SkipSign` | 跳过主程序与安装程序签名（无需 Windows SDK / 证书） |
 | `-SkipPortableZip` | 不生成 `dist\ZipKeeper-win-x64.zip` |
@@ -266,7 +266,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\trust-dev-cert.ps1
 
 - 触发条件：推送到 `main`、提交 Pull Request、推送 `v*` 标签，或在 Actions 页面手动运行 `workflow_dispatch`
 - 构建流程：检出代码 → 安装 .NET 5 SDK → 运行核心服务测试 → 安装 Inno Setup 6（如缺少）→ 执行 `installer\build.ps1` 完成自包含发布、签名、便携版 zip 与安装程序编译
-- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.3-x64.exe`）
+- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.4-x64.exe`）
 - 发布 Release：推送 `v*` 标签时自动创建 GitHub Release 并附加上述 Windows 构建产物
 
 ## 自动化测试
@@ -338,8 +338,9 @@ src\ZipKeeper\
   Tools\ffmpeg\               内置 FFmpeg 静态构建（ffmpeg.exe、LICENSE.txt）
   Tools\qpdf\                 内置 qpdf 12.4.3 及运行库（qpdf.exe、qpdf30.dll、VC 运行库 DLL、LICENSE.txt）
 tests\ZipKeeperCoreTests\     核心服务自动化测试（控制台，无第三方测试框架依赖）
-assets\zip-keeper.png         应用图标源图（1254x1254）
-tools\generate_assets.py      图标生成脚本（应用图标取自 assets\zip-keeper.png）
+assets\zip-keeper-new.png   应用图标源图（1254x1254）
+assets\zip-keeper.png       上一版应用图标源图（备用）
+tools\generate_assets.py      图标生成脚本（应用图标默认取自 assets\zip-keeper-new.png，可传入其他源图路径）
 tools\ui_smoke.ps1            界面自动化烟雾测试（UIAutomation）
 tools\capture_window.ps1      截图辅助脚本
 samples\demo.zip              用于演示和界面测试的示例压缩包
@@ -350,7 +351,7 @@ installer\trust-dev-cert.ps1  当前用户信任/移除开发证书
 installer\certs\             默认自签名开发证书（PFX 与 CER）
 dist\ZipKeeper\               发布好的自包含 Windows x64 程序（含全部引擎）
 dist\ZipKeeper-win-x64.zip    同一份发布目录的压缩包
-dist\ZipKeeper-Setup-1.1.3-x64.exe  Inno Setup 生成的 Windows 安装程序
+dist\ZipKeeper-Setup-1.1.4-x64.exe  Inno Setup 生成的 Windows 安装程序
 ```
 
 ## 实现说明与已知限制
