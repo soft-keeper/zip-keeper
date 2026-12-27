@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
 using Microsoft.Win32;
 
 namespace ZipKeeper.Services
@@ -16,6 +18,10 @@ namespace ZipKeeper.Services
         public const string ProgId = "ZipKeeper.Archive";
         public const string RegisteredAppName = "ZipKeeper";
         public const string ApplicationKeyName = "ZipKeeper.exe";
+        public const string ShellExtensionPackageName = "ZipKeeper.ShellExtension";
+        public const string ShellExtensionMsixFileName = "ZipKeeper.ShellExtension.msix";
+        public const string ShellExtensionDllFileName = "ZipKeeper.ShellExtension.dll";
+        public const string ShellExtensionManifestFileName = "AppxManifest.xml";
 
         /// <summary>Archive extensions associated with ZipKeeper.</summary>
         public static readonly string[] ArchiveExtensions =
@@ -33,6 +39,10 @@ namespace ZipKeeper.Services
         private readonly string _appRootPath;
         private readonly string _capabilitiesPath;
         private readonly bool _notifyShell;
+        private bool? _modernMenuInstalledCache;
+
+        /// <summary>Last error from registering the Windows 11 modern context menu package, if any.</summary>
+        public string? LastModernMenuError { get; private set; }
 
         /// <param name="testRoot">
         /// Optional isolated registry prefix for automated tests. When null, the real per-user
@@ -208,6 +218,20 @@ namespace ZipKeeper.Services
             WriteVerb(_classesRoot + @"\Directory\shell\ZipKeeperCompress", "压缩到 ZipKeeper 压缩包...(&K)", quoted + " --compress \"%1\"", quoted);
             WriteVerb(_classesRoot + @"\Directory\Background\shell\ZipKeeperNew", "在此处新建 ZipKeeper 压缩包...(&N)", quoted + " --new-archive \"%V\"", quoted);
 
+            LastModernMenuError = null;
+            if (_notifyShell)
+            {
+                if (IsModernMenuSupported(exe))
+                {
+                    if (!RegisterModernMenu(exe, out var modernError))
+                        LastModernMenuError = modernError;
+                }
+                else if (Environment.OSVersion.Version.Build >= 22000)
+                {
+                    LastModernMenuError = "当前程序目录缺少 Windows 11 现代右键菜单组件（ZipKeeper.ShellExtension.dll / .msix / AppxManifest.xml）。";
+                }
+            }
+
             NotifyShellAssociationsChanged();
         }
 
@@ -227,6 +251,7 @@ namespace ZipKeeper.Services
             TryDeleteKeyTree(_classesRoot + @"\Directory\Background\shell\ZipKeeperNew");
             TryDeleteKeyIfEmpty(_classesRoot + @"\Directory\Background\shell");
 
+            if (_notifyShell) UnregisterModernMenu();
             NotifyShellAssociationsChanged();
         }
 
@@ -267,6 +292,137 @@ namespace ZipKeeper.Services
 
         public string? GetContextMenuExecutablePath()
             => ExtractExecutableFromCommand(GetCommand(_classesRoot + @"\Directory\shell\ZipKeeperCompress\command"));
+
+        // ------------------------------------------------------------------ Windows 11 modern context menu (sparse MSIX)
+
+        public bool IsModernMenuSupported(string exePath)
+        {
+            if (Environment.OSVersion.Version.Build < 22000) return false;
+            var directory = GetExecutableDirectory(exePath);
+            if (string.IsNullOrEmpty(directory)) return false;
+            return File.Exists(Path.Combine(directory, ShellExtensionMsixFileName)) &&
+                   File.Exists(Path.Combine(directory, ShellExtensionDllFileName)) &&
+                   File.Exists(Path.Combine(directory, ShellExtensionManifestFileName));
+        }
+
+        public bool IsModernMenuInstalled(bool refresh = false)
+        {
+            if (!_notifyShell) return false;
+            if (!refresh && _modernMenuInstalledCache.HasValue) return _modernMenuInstalledCache.Value;
+            try
+            {
+                var output = RunPowerShell(
+                    "(Get-AppxPackage -Name '" + ShellExtensionPackageName + "' -ErrorAction SilentlyContinue | Select-Object -First 1).PackageFullName");
+                var installed = !string.IsNullOrWhiteSpace(output);
+                _modernMenuInstalledCache = installed;
+                return installed;
+            }
+            catch
+            {
+                _modernMenuInstalledCache = false;
+                return false;
+            }
+        }
+
+        public bool RegisterModernMenu(string exePath, out string error)
+        {
+            error = "";
+            if (!_notifyShell) return true;
+            if (!IsModernMenuSupported(exePath))
+            {
+                error = "当前系统不支持 Windows 11 现代右键菜单，或程序目录缺少 ShellExtension 组件。";
+                return false;
+            }
+
+            var directory = GetExecutableDirectory(exePath)!;
+            var msix = Path.Combine(directory, ShellExtensionMsixFileName);
+            var manifest = Path.Combine(directory, ShellExtensionManifestFileName);
+            var signedCall = "Add-AppxPackage -Path '" + EscapeSingleQuotes(msix) + "' -ExternalLocation '" + EscapeSingleQuotes(directory) + "' -ErrorAction Stop";
+            var looseCall = "Add-AppxPackage -Register '" + EscapeSingleQuotes(manifest) + "' -ExternalLocation '" + EscapeSingleQuotes(directory) + "' -ErrorAction Stop";
+            var script =
+                "$ErrorActionPreference='Stop'; " +
+                "$existing = Get-AppxPackage -Name '" + ShellExtensionPackageName + "' -ErrorAction SilentlyContinue; " +
+                "if ($existing) { Remove-AppxPackage -Package $existing.PackageFullName -ErrorAction Stop }; " +
+                "$dev = (Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AppModelUnlock' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -eq 1; " +
+                "if ($dev) { try { " + looseCall + " } catch { $first = $_.Exception.Message; try { " + signedCall + " } catch { throw ('宽松注册失败: ' + $first + '；签名包注册失败: ' + $_.Exception.Message) } } } " +
+                "else { try { " + signedCall + " } catch { $first = $_.Exception.Message; try { " + looseCall + " } catch { throw ('签名包注册失败: ' + $first + '；宽松注册失败: ' + $_.Exception.Message) } } }";
+            try
+            {
+                RunPowerShell(script);
+                _modernMenuInstalledCache = true;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _modernMenuInstalledCache = false;
+                error = ex.Message.Trim();
+                return false;
+            }
+        }
+
+        public void UnregisterModernMenu()
+        {
+            if (!_notifyShell) return;
+            try
+            {
+                RunPowerShell(
+                    "$ErrorActionPreference='Stop'; " +
+                    "Get-AppxPackage -Name '" + ShellExtensionPackageName + "' -ErrorAction SilentlyContinue | " +
+                    "ForEach-Object { Remove-AppxPackage -Package $_.PackageFullName -ErrorAction Stop }");
+            }
+            catch
+            {
+                // Best-effort cleanup during disable/uninstall.
+            }
+            _modernMenuInstalledCache = false;
+        }
+
+        private static string? GetExecutableDirectory(string exePath)
+        {
+            try
+            {
+                var full = Path.GetFullPath(exePath.Trim().Trim('"'));
+                return Path.GetDirectoryName(full);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string EscapeSingleQuotes(string value) => value.Replace("'", "''");
+
+        private static string RunPowerShell(string script)
+        {
+            var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+            var psi = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using var process = Process.Start(psi) ?? throw new InvalidOperationException("无法启动 PowerShell。");
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            var errorTask = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(60000))
+            {
+                try { process.Kill(true); } catch { /* ignore */ }
+                throw new TimeoutException("注册 Windows 11 现代右键菜单超时。");
+            }
+            Task.WaitAll(outputTask, errorTask);
+            var output = outputTask.Result.Trim();
+            var error = errorTask.Result.Trim();
+            if (process.ExitCode != 0)
+            {
+                var message = string.IsNullOrWhiteSpace(error) ? output : error;
+                if (string.IsNullOrWhiteSpace(message)) message = "PowerShell 退出码 " + process.ExitCode;
+                throw new InvalidOperationException(message);
+            }
+            return output;
+        }
 
         public static string? ExtractExecutableFromCommand(string? command)
         {

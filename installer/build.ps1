@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$Configuration = "Release",
-    [string]$Version = "1.1.1",
+    [string]$Version = "1.1.2",
     [string]$PfxPath = "",
     [string]$PfxPassword = "ZipKeeper-Dev-2026",
     [string]$InnoSetupPath = "",
@@ -71,6 +71,15 @@ if (-not $SkipPublish) {
     if (-not (Test-Path (Join-Path $publishDir "ZipKeeper.exe"))) {
         throw "未找到已发布的程序目录: $publishDir（请去掉 -SkipPublish 重新运行）"
     }
+}
+
+$shellExtensionBuild = Join-Path $repoRoot "src\ZipKeeper.ShellExtension\build.ps1"
+if (Test-Path $shellExtensionBuild) {
+    Write-Host "==> 构建 Windows 11 现代右键菜单扩展"
+    $shellArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $shellExtensionBuild, "-Version", $Version, "-PfxPath", $PfxPath, "-PfxPassword", $PfxPassword, "-OutputDir", $publishDir)
+    if ($SkipSign) { $shellArgs += "-SkipSign" }
+    & powershell.exe @shellArgs
+    if ($LASTEXITCODE -ne 0) { throw "Windows 11 现代右键菜单扩展构建失败" }
 }
 
 $signtool = $null

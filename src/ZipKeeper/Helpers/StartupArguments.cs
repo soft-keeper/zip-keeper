@@ -14,6 +14,8 @@ namespace ZipKeeper.Helpers
         ExtractTo,
         Compress,
         NewArchiveInFolder,
+        TestArchive,
+        ArchiveInfo,
         RegisterAssociations,
         UnregisterAssociations,
         RegisterContextMenu,
@@ -26,6 +28,8 @@ namespace ZipKeeper.Helpers
     {
         public StartupAction Action { get; set; } = StartupAction.Default;
         public string? Path { get; set; }
+        /// <summary>All path arguments; used by --compress for multi-selection.</summary>
+        public List<string> Paths { get; set; } = new List<string>();
 
         /// <summary>Registration switches run without creating a window and return an exit code.</summary>
         public bool IsHeadless => Action == StartupAction.RegisterAssociations ||
@@ -61,8 +65,12 @@ namespace ZipKeeper.Helpers
                         return PathCommand(StartupAction.ExtractFolder, args, i, inlineValue);
                     case "--extract-to":
                         return PathCommand(StartupAction.ExtractTo, args, i, inlineValue);
+                    case "--test-archive":
+                        return PathCommand(StartupAction.TestArchive, args, i, inlineValue);
+                    case "--archive-info":
+                        return PathCommand(StartupAction.ArchiveInfo, args, i, inlineValue);
                     case "--compress":
-                        return PathCommand(StartupAction.Compress, args, i, inlineValue);
+                        return CompressCommand(args, i, inlineValue);
                     case "--new-archive":
                         return PathCommand(StartupAction.NewArchiveInFolder, args, i, inlineValue);
                     case "--register-associations":
@@ -91,8 +99,47 @@ namespace ZipKeeper.Helpers
             var value = inlineValue;
             if (string.IsNullOrEmpty(value) && index + 1 < args.Count)
                 value = args[index + 1];
-            if (!string.IsNullOrWhiteSpace(value)) value = value.Trim().Trim('"');
-            return new StartupCommand { Action = action, Path = string.IsNullOrWhiteSpace(value) ? null : value };
+            value = CleanPath(value);
+            return new StartupCommand
+            {
+                Action = action,
+                Path = value,
+                Paths = value == null ? new List<string>() : new List<string> { value },
+            };
+        }
+
+        private static StartupCommand CompressCommand(IReadOnlyList<string> args, int index, string? inlineValue)
+        {
+            var paths = new List<string>();
+            if (!string.IsNullOrWhiteSpace(inlineValue))
+            {
+                var cleaned = CleanPath(inlineValue);
+                if (cleaned != null) paths.Add(cleaned);
+            }
+            else
+            {
+                for (int i = index + 1; i < args.Count; i++)
+                {
+                    var arg = args[i];
+                    if (string.IsNullOrWhiteSpace(arg)) continue;
+                    if (arg.StartsWith("--", StringComparison.Ordinal)) break;
+                    var cleaned = CleanPath(arg);
+                    if (cleaned != null) paths.Add(cleaned);
+                }
+            }
+            return new StartupCommand
+            {
+                Action = StartupAction.Compress,
+                Path = paths.FirstOrDefault(),
+                Paths = paths,
+            };
+        }
+
+        private static string? CleanPath(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            var trimmed = value.Trim().Trim('"');
+            return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
         }
     }
 }

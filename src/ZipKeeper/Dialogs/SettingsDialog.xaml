@@ -41,11 +41,11 @@
                     <Border Height="1" Background="#E8EDF3" Margin="0,16,0,14"/>
                     <TextBlock Text="资源管理器集成（文件关联与右键菜单）" FontSize="13.5" FontWeight="Bold" Foreground="#26364A" Margin="0,0,0,10"/>
                     <CheckBox x:Name="AssociationCheck" Style="{StaticResource ModernCheckBoxStyle}" Content="关联压缩包文件（.zip、.7z、.rar 等，在“打开方式”中显示 ZipKeeper）" Margin="0,0,0,10"/>
-                    <CheckBox x:Name="ContextMenuCheck" Style="{StaticResource ModernCheckBoxStyle}" Content="添加资源管理器右键菜单（打开、解压、压缩到压缩包等）" Margin="0,0,0,10"/>
+                    <CheckBox x:Name="ContextMenuCheck" Style="{StaticResource ModernCheckBoxStyle}" Content="添加资源管理器右键菜单（Windows 11 一级菜单与经典菜单）" Margin="0,0,0,10"/>
                     <Border Background="#F3F8FE" BorderBrush="#D9E9F9" BorderThickness="1" CornerRadius="6" Padding="12,10">
                         <StackPanel>
                             <TextBlock x:Name="ShellStatusText" FontSize="12.5" Foreground="#45546A" TextWrapping="Wrap" LineHeight="20"/>
-                            <TextBlock Text="Windows 10/11 的默认程序由系统管理：启用关联后，如双击仍由其他程序打开，请打开系统“默认应用”将 ZipKeeper 设为默认。相关设置仅写入当前用户，无需管理员权限。"
+                            <TextBlock Text="Windows 11 会将 ZipKeeper 显示在右键一级菜单并提供可展开的二级菜单，同时保留经典“显示更多选项”菜单。现代菜单注册失败时，可开启系统“开发者模式”或运行 installer\trust-dev-cert.ps1 信任开发证书后重试。默认程序仍受系统“默认应用”管理；相关设置仅写入当前用户，无需管理员权限。"
                                        FontSize="11.5" Foreground="#6B7A8D" TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,8"/>
                             <Button x:Name="OpenDefaultAppsButton" Content="打开 Windows 默认应用设置" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" Click="OpenDefaultApps_Click"/>
                         </StackPanel>

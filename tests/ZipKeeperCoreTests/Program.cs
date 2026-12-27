@@ -548,6 +548,8 @@ namespace ZipKeeperCoreTests
                 (new[] { "--extract-to", @"C:\d.rar" }, StartupAction.ExtractTo, @"C:\d.rar"),
                 (new[] { "--compress", @"C:\folder with space" }, StartupAction.Compress, @"C:\folder with space"),
                 (new[] { "--new-archive", @"C:\out" }, StartupAction.NewArchiveInFolder, @"C:\out"),
+                (new[] { "--test-archive", @"C:\e.zip" }, StartupAction.TestArchive, @"C:\e.zip"),
+                (new[] { "--archive-info", @"C:\f.7z" }, StartupAction.ArchiveInfo, @"C:\f.7z"),
                 (new[] { "--extract-here=C:\\inline.zip" }, StartupAction.ExtractHere, @"C:\inline.zip"),
                 (new[] { "--register-associations" }, StartupAction.RegisterAssociations, null),
                 (new[] { "--register-context-menu" }, StartupAction.RegisterContextMenu, null),
@@ -560,6 +562,10 @@ namespace ZipKeeperCoreTests
             }
             var headlessParsed = StartupArgumentParser.Parse(new[] { "--register-shell" });
             Check(headlessParsed.IsHeadless && !StartupArgumentParser.Parse(new[] { "--extract-here", "x.zip" }).IsHeadless, "Headless flag only set for registration switches");
+            var multiCompress = StartupArgumentParser.Parse(new[] { "--compress", @"C:\a.txt", @"C:\b c.txt", @"C:\dir" });
+            Check(multiCompress.Action == StartupAction.Compress && multiCompress.Paths.Count == 3 &&
+                  multiCompress.Path == @"C:\a.txt" && multiCompress.Paths[2] == @"C:\dir",
+                  "Multi-path --compress parses all selected paths");
             var noArgs = StartupArgumentParser.Parse(Array.Empty<string>());
             Check(noArgs.Action == StartupAction.Default && noArgs.Path == null, "No arguments -> default startup");
             var unknown = StartupArgumentParser.Parse(new[] { "--unknown" });

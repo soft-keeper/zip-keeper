@@ -45,7 +45,7 @@ jobs:
           }
 
       - name: Publish, sign and build installer
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1 -Version 1.1.1
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1 -Version 1.1.2
 
       - name: Verify build outputs
         run: |

@@ -75,8 +75,23 @@ namespace ZipKeeper.Dialogs
                         : "已启用（指向其他位置：" + menuExe + "）";
             }
 
+            var modernSupported = shell.IsModernMenuSupported(exe);
+            var modernInstalled = modernSupported && shell.IsModernMenuInstalled();
+            string modernStatus;
+            if (!modernSupported)
+            {
+                modernStatus = Environment.OSVersion.Version.Build < 22000
+                    ? "不适用（需要 Windows 11）"
+                    : "不可用（程序目录缺少 ShellExtension 组件）";
+            }
+            else
+            {
+                modernStatus = modernInstalled ? "已启用" : "未启用";
+            }
+
             ShellStatusText.Text =
-                $"当前状态：压缩包关联 {assocStatus}；右键菜单 {menuStatus}。\n" +
+                $"当前状态：压缩包关联 {assocStatus}；经典右键菜单 {menuStatus}。\n" +
+                $"Windows 11 现代右键菜单：{modernStatus}。\n" +
                 "点击“保存设置”后按上方选项更新，启用时会指向当前运行的程序。";
         }
 

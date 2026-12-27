@@ -278,9 +278,15 @@ namespace ZipKeeper
                 case StartupAction.ExtractTo:
                     return await RunStartupExtractToAsync(_startupCommand.Path);
                 case StartupAction.Compress:
-                    return await RunStartupCompressAsync(_startupCommand.Path);
+                    return await RunStartupCompressAsync(_startupCommand.Paths.Count > 0
+                        ? _startupCommand.Paths
+                        : new List<string> { _startupCommand.Path ?? "" });
                 case StartupAction.NewArchiveInFolder:
                     return await RunStartupNewArchiveAsync(_startupCommand.Path);
+                case StartupAction.TestArchive:
+                    return await RunStartupTestArchiveAsync(_startupCommand.Path);
+                case StartupAction.ArchiveInfo:
+                    return await RunStartupArchiveInfoAsync(_startupCommand.Path);
                 default:
                     return false;
             }
@@ -359,33 +365,57 @@ namespace ZipKeeper
             return true;
         }
 
-        private async Task<bool> RunStartupCompressAsync(string? rawPath)
+        private async Task<bool> RunStartupTestArchiveAsync(string? rawPath)
         {
-            if (string.IsNullOrWhiteSpace(rawPath))
+            if (!TryResolveStartupArchivePath(rawPath, out var archivePath)) return false;
+            if (!await OpenArchiveAsync(archivePath)) return false;
+            await TestArchiveAsync();
+            return true;
+        }
+
+        private async Task<bool> RunStartupArchiveInfoAsync(string? rawPath)
+        {
+            if (!TryResolveStartupArchivePath(rawPath, out var archivePath)) return false;
+            if (!await OpenArchiveAsync(archivePath)) return false;
+            ShowArchiveInfo();
+            return true;
+        }
+
+        private async Task<bool> RunStartupCompressAsync(IReadOnlyList<string> rawPaths)
+        {
+            var sources = new List<string>();
+            foreach (var rawPath in rawPaths)
+            {
+                if (string.IsNullOrWhiteSpace(rawPath)) continue;
+                string full;
+                try { full = Path.GetFullPath(rawPath.Trim().Trim('"')); }
+                catch
+                {
+                    ShowToast("无效的路径：" + rawPath, true);
+                    return false;
+                }
+                if (!File.Exists(full) && !Directory.Exists(full))
+                {
+                    ShowToast("找不到文件或文件夹：" + full, true);
+                    return false;
+                }
+                if (!sources.Contains(full, StringComparer.OrdinalIgnoreCase)) sources.Add(full);
+            }
+            if (sources.Count == 0)
             {
                 ShowToast("缺少要压缩的文件或文件夹路径。", true);
                 return false;
             }
-            string full;
-            try { full = Path.GetFullPath(rawPath.Trim().Trim('"')); }
-            catch
-            {
-                ShowToast("无效的路径：" + rawPath, true);
-                return false;
-            }
-            if (!File.Exists(full) && !Directory.Exists(full))
-            {
-                ShowToast("找不到文件或文件夹：" + full, true);
-                return false;
-            }
-            var parent = Directory.Exists(full)
-                ? Path.GetDirectoryName(full.TrimEnd('\\', '/'))
-                : Path.GetDirectoryName(full);
+
+            var first = sources[0];
+            var parent = Directory.Exists(first)
+                ? Path.GetDirectoryName(first.TrimEnd('\\', '/'))
+                : Path.GetDirectoryName(first);
             if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent)) parent = GetDefaultStartFolder();
-            NavigateToFsFolder(parent!, false, selectFullPath: full);
-            var created = await CreateNewArchiveWithSourcesAsync(new List<string> { full });
+            NavigateToFsFolder(parent!, false, selectFullPath: first);
+            var created = await CreateNewArchiveWithSourcesAsync(sources);
             if (_mode == BrowseMode.FileSystem)
-                ApplyCurrentListing(selectFullPath: created ?? full);
+                ApplyCurrentListing(selectFullPath: created ?? first);
             return true;
         }
 
@@ -2435,10 +2465,13 @@ namespace ZipKeeper
             SettingsService.Save(_settings);
 
             var integrationError = false;
+            var modernWarning = (string?)null;
             try
             {
                 var shell = new ShellIntegrationService();
                 shell.Apply(dialog.AssociateArchives, dialog.ShellContextMenu, ShellIntegrationService.CurrentExecutablePath);
+                if (dialog.ShellContextMenu && !string.IsNullOrEmpty(shell.LastModernMenuError) && !shell.IsModernMenuInstalled(true))
+                    modernWarning = shell.LastModernMenuError;
             }
             catch (Exception ex)
             {
@@ -2452,6 +2485,13 @@ namespace ZipKeeper
                 ApplyCurrentListing();
             }
             if (integrationError) ShowToast("设置已保存，但资源管理器集成更新失败。", true);
+            else if (modernWarning != null)
+            {
+                MessageDialog.Warn(this, "Windows 11 现代右键菜单未启用",
+                    "经典右键菜单已启用，但 Windows 11 一级菜单与二级子菜单未能注册。",
+                    modernWarning + "\n\n可尝试：在 Windows 设置中开启“开发者模式”，或运行 installer\\trust-dev-cert.ps1 信任开发证书后重新保存设置。");
+                ShowToast("设置已保存；现代右键菜单注册失败", true);
+            }
             else if (dialog.AssociateArchives) ShowToast("设置已保存，已启用压缩包文件关联");
             else ShowToast("设置已保存");
         }
