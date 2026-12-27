@@ -22,6 +22,7 @@ namespace ZipKeeper.Services
         public const string ShellExtensionMsixFileName = "ZipKeeper.ShellExtension.msix";
         public const string ShellExtensionDllFileName = "ZipKeeper.ShellExtension.dll";
         public const string ShellExtensionManifestFileName = "AppxManifest.xml";
+        public const string ShellExtensionTargetFileName = "ZipKeeper.home";
 
         /// <summary>Archive extensions associated with ZipKeeper.</summary>
         public static readonly string[] ArchiveExtensions =
@@ -334,7 +335,11 @@ namespace ZipKeeper.Services
                 return false;
             }
 
-            var directory = GetExecutableDirectory(exePath)!;
+            if (!PrepareModernMenuStaging(exePath, out var directory, out var stagingError))
+            {
+                error = stagingError;
+                return false;
+            }
             var msix = Path.Combine(directory, ShellExtensionMsixFileName);
             var manifest = Path.Combine(directory, ShellExtensionManifestFileName);
             var signedCall = "Add-AppxPackage -Path '" + EscapeSingleQuotes(msix) + "' -ExternalLocation '" + EscapeSingleQuotes(directory) + "' -ErrorAction Stop";
@@ -360,19 +365,100 @@ namespace ZipKeeper.Services
             }
         }
 
+        private bool PrepareModernMenuStaging(string exePath, out string stagingDirectory, out string error)
+        {
+            stagingDirectory = "";
+            error = "";
+            try
+            {
+                var sourceDirectory = GetExecutableDirectory(exePath);
+                if (string.IsNullOrEmpty(sourceDirectory))
+                {
+                    error = "无法确定程序目录。";
+                    return false;
+                }
+                stagingDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "ZipKeeper", "ShellExtension");
+                Directory.CreateDirectory(stagingDirectory);
+
+                var files = new[]
+                {
+                    ShellExtensionDllFileName,
+                    ShellExtensionMsixFileName,
+                    ShellExtensionManifestFileName,
+                    "Square150x150Logo.png",
+                    "Square44x44Logo.png",
+                    "StoreLogo.png",
+                    // The manifest references Executable="ZipKeeper.exe"; the sparse package
+                    // external location must contain this file for Explorer to load the menu.
+                    // The DLL launches the real application via ZipKeeper.home instead.
+                    "ZipKeeper.exe",
+                };
+                foreach (var name in files)
+                {
+                    var source = Path.Combine(sourceDirectory, name);
+                    if (!File.Exists(source))
+                    {
+                        error = "程序目录缺少文件：" + name;
+                        return false;
+                    }
+                    var destination = Path.Combine(stagingDirectory, name);
+                    try
+                    {
+                        File.Copy(source, destination, true);
+                    }
+                    catch (IOException)
+                    {
+                        // The shell surrogate may still have the DLL loaded; move it aside and retry.
+                        var backup = destination + ".old";
+                        try { if (File.Exists(backup)) File.Delete(backup); } catch { /* ignore */ }
+                        try { if (File.Exists(destination)) File.Move(destination, backup); } catch { /* ignore */ }
+                        File.Copy(source, destination, true);
+                    }
+                }
+                File.WriteAllText(Path.Combine(stagingDirectory, ShellExtensionTargetFileName),
+                    Path.GetFullPath(exePath.Trim().Trim('"')), new UTF8Encoding(false));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "准备 Windows 11 现代右键菜单文件失败：" + ex.Message;
+                return false;
+            }
+        }
+
+        private static string GetModernMenuStagingDirectory()
+            => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ZipKeeper", "ShellExtension");
+
         public void UnregisterModernMenu()
         {
             if (!_notifyShell) return;
+            var removed = false;
             try
             {
                 RunPowerShell(
                     "$ErrorActionPreference='Stop'; " +
                     "Get-AppxPackage -Name '" + ShellExtensionPackageName + "' -ErrorAction SilentlyContinue | " +
                     "ForEach-Object { Remove-AppxPackage -Package $_.PackageFullName -ErrorAction Stop }");
+                removed = true;
             }
             catch
             {
                 // Best-effort cleanup during disable/uninstall.
+            }
+            if (removed)
+            {
+                try
+                {
+                    var staging = GetModernMenuStagingDirectory();
+                    if (Directory.Exists(staging)) Directory.Delete(staging, true);
+                }
+                catch
+                {
+                    // The shell may still hold the DLL; leftovers are harmless and refreshed on next registration.
+                }
             }
             _modernMenuInstalledCache = false;
         }

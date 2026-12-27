@@ -53,10 +53,59 @@ static const GUID GUID_NewArchive =
 
 static HMODULE g_module = nullptr;
 
+// Returns the path stored in "ZipKeeper.home" next to the DLL. The sparse package
+// external location is staged in %LOCALAPPDATA%\ZipKeeper\ShellExtension, so the
+// real application path (which may live in Program Files) is recorded in that file.
+static std::wstring ReadConfiguredExecutablePath()
+{
+    static const std::wstring cached = []
+    {
+        std::vector<wchar_t> buffer(32768);
+        DWORD length = GetModuleFileNameW(g_module, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (length == 0) return std::wstring();
+        std::wstring modulePath(buffer.data(), length);
+        auto slash = modulePath.find_last_of(L"\\/");
+        if (slash == std::wstring::npos) return std::wstring();
+        std::wstring targetFile = modulePath.substr(0, slash + 1) + L"ZipKeeper.home";
+
+        HANDLE file = CreateFileW(targetFile.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                  nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return std::wstring();
+        char data[4096];
+        DWORD read = 0;
+        BOOL ok = ReadFile(file, data, sizeof(data), &read, nullptr);
+        CloseHandle(file);
+        if (!ok || read == 0) return std::wstring();
+
+        size_t start = 0;
+        if (read >= 3 && static_cast<unsigned char>(data[0]) == 0xEF &&
+            static_cast<unsigned char>(data[1]) == 0xBB && static_cast<unsigned char>(data[2]) == 0xBF)
+        {
+            start = 3;
+        }
+        auto isSpace = [](char c) { return c == '\r' || c == '\n' || c == ' ' || c == '\t'; };
+        while (start < read && isSpace(data[start])) ++start;
+        size_t end = read;
+        while (end > start && isSpace(data[end - 1])) --end;
+        if (end <= start) return std::wstring();
+
+        int wideLength = MultiByteToWideChar(CP_UTF8, 0, data + start, static_cast<int>(end - start), nullptr, 0);
+        if (wideLength <= 0) return std::wstring();
+        std::wstring result(static_cast<size_t>(wideLength), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, data + start, static_cast<int>(end - start), result.data(), wideLength);
+        if (GetFileAttributesW(result.c_str()) == INVALID_FILE_ATTRIBUTES) return std::wstring();
+        return result;
+    }();
+    return cached;
+}
+
 static std::wstring GetExecutablePath()
 {
     static const std::wstring cached = []
     {
+        std::wstring configured = ReadConfiguredExecutablePath();
+        if (!configured.empty()) return configured;
+
         std::vector<wchar_t> buffer(32768);
         DWORD length = GetModuleFileNameW(g_module, buffer.data(), static_cast<DWORD>(buffer.size()));
         std::wstring modulePath(buffer.data(), length);

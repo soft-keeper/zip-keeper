@@ -66,7 +66,7 @@
 
 发布好的自包含版本位于 `dist\ZipKeeper\`（也可直接分发/解压 `dist\ZipKeeper-win-x64.zip`；Windows 10/11 x64，无需安装 .NET 运行时或任何第三方软件）：
 
-> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.2-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
+> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.3-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
 
 ```powershell
 # 直接启动（无参数时进入“下载”等文件夹浏览）
@@ -83,7 +83,7 @@
 也可以运行 Inno Setup 生成的安装程序：
 
 ```powershell
-.\dist\ZipKeeper-Setup-1.1.2-x64.exe
+.\dist\ZipKeeper-Setup-1.1.3-x64.exe
 ```
 
 - 默认按当前用户安装到 `%LOCALAPPDATA%\Programs\ZipKeeper`，无需管理员权限；
@@ -97,7 +97,7 @@
 - **安装版**：按安装向导中的“资源管理器集成”任务默认启用关联与右键菜单。
 - **便携版 / 随时调整**：右上角菜单 → 设置... → “资源管理器集成”，勾选“关联压缩包文件”和/或“添加资源管理器右键菜单”，点击“保存设置”。注册表项会指向当前运行的 `ZipKeeper.exe` 路径。
 - **Windows 10/11 默认程序**：系统不允许程序静默抢占默认应用。启用关联后若双击压缩包仍由其他程序打开，请在设置中点击“打开 Windows 默认应用设置”（或 系统设置 → 应用 → 默认应用），将 `.zip`、`.7z` 等文件类型设为 ZipKeeper；ZipKeeper 也会出现在“打开方式”列表中。
-- **Windows 11 一级菜单与二级子菜单**：程序目录内置稀疏 MSIX 包 `ZipKeeper.ShellExtension.msix`、原生 COM 扩展 `ZipKeeper.ShellExtension.dll` 与宽松注册回退所需的 `AppxManifest.xml` / 徽标资源。在设置中启用“添加资源管理器右键菜单”（或安装时勾选对应任务）后，程序会同时写入经典菜单并注册 Windows 11 现代右键菜单（`ZipKeeper.ShellExtension` 稀疏包，外部内容指向当前 `ZipKeeper.exe` 所在目录），在右键一级菜单直接显示 **ZipKeeper** 并在悬停时展开二级子菜单。
+- **Windows 11 一级菜单与二级子菜单**：程序目录内置稀疏 MSIX 包 `ZipKeeper.ShellExtension.msix`、原生 COM 扩展 `ZipKeeper.ShellExtension.dll` 与宽松注册回退所需的 `AppxManifest.xml` / 徽标资源。在设置中启用“添加资源管理器右键菜单”（或安装时勾选对应任务）后，程序会先把这些扩展文件复制到当前用户可写的 `%LOCALAPPDATA%\ZipKeeper\ShellExtension`，写入记录实际 `ZipKeeper.exe` 路径的 `ZipKeeper.home`，再从该目录注册 Windows 11 现代右键菜单（`ZipKeeper.ShellExtension` 稀疏包）；这样即使程序以全机方式安装在 `C:\Program Files\ZipKeeper`、注册进程以普通用户权限运行，也能成功创建 AppX 元数据并显示**一级菜单 ZipKeeper + 悬停展开的二级子菜单**。同时经典菜单也会照常写入注册表。
   - 若现代菜单注册失败（例如系统未开启“开发者模式”且开发签名证书未受机器信任），经典菜单仍会启用，设置窗口与保存提示会给出原因；可开启 Windows“开发者模式”，或以管理员身份运行 `installer\trust-dev-cert.ps1 -Machine` 信任开发证书后重新保存设置。
   - 取消右键菜单或卸载程序时会自动 `Remove-AppxPackage` 清理现代菜单包与经典注册表键。
 - **经典右键菜单项**（Windows 11 “显示更多选项” / Windows 10）：
@@ -183,7 +183,7 @@ dotnet publish src/ZipKeeper/ZipKeeper.csproj -c Release -r win-x64 --self-conta
 
 # 构建 Windows 11 现代右键菜单扩展（原生 DLL + 稀疏 MSIX）到指定目录
 powershell -NoProfile -ExecutionPolicy Bypass -File src\ZipKeeper.ShellExtension\build.ps1 `
-  -Version 1.1.2 -OutputDir dist\ZipKeeper
+  -Version 1.1.3 -OutputDir dist\ZipKeeper
 ```
 
 > `dotnet build` / `dotnet publish` 本身不编译原生 ShellExtension；完整发布与安装包构建请使用 `installer\build.ps1`，它会自动编译 `ZipKeeper.ShellExtension.dll`、打包并签名 `ZipKeeper.ShellExtension.msix`，再一并写入 `dist\ZipKeeper\`、便携版 zip 与安装程序。
@@ -203,7 +203,7 @@ python tools\generate_assets.py
 
 ## Windows 安装程序与签名
 
-安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.2-x64.exe`。
+安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.3-x64.exe`。
 
 ### 安装程序构建
 
@@ -223,7 +223,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1
 
 | 参数 | 说明 |
 | --- | --- |
-| `-Version 1.1.2` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
+| `-Version 1.1.3` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
 | `-SkipPublish` | 复用 `dist\ZipKeeper\` 中已发布的文件，跳过 `dotnet publish` |
 | `-SkipSign` | 跳过主程序与安装程序签名（无需 Windows SDK / 证书） |
 | `-SkipPortableZip` | 不生成 `dist\ZipKeeper-win-x64.zip` |
@@ -266,7 +266,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\trust-dev-cert.ps1
 
 - 触发条件：推送到 `main`、提交 Pull Request、推送 `v*` 标签，或在 Actions 页面手动运行 `workflow_dispatch`
 - 构建流程：检出代码 → 安装 .NET 5 SDK → 运行核心服务测试 → 安装 Inno Setup 6（如缺少）→ 执行 `installer\build.ps1` 完成自包含发布、签名、便携版 zip 与安装程序编译
-- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.2-x64.exe`）
+- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.3-x64.exe`）
 - 发布 Release：推送 `v*` 标签时自动创建 GitHub Release 并附加上述 Windows 构建产物
 
 ## 自动化测试
@@ -350,7 +350,7 @@ installer\trust-dev-cert.ps1  当前用户信任/移除开发证书
 installer\certs\             默认自签名开发证书（PFX 与 CER）
 dist\ZipKeeper\               发布好的自包含 Windows x64 程序（含全部引擎）
 dist\ZipKeeper-win-x64.zip    同一份发布目录的压缩包
-dist\ZipKeeper-Setup-1.1.2-x64.exe  Inno Setup 生成的 Windows 安装程序
+dist\ZipKeeper-Setup-1.1.3-x64.exe  Inno Setup 生成的 Windows 安装程序
 ```
 
 ## 实现说明与已知限制
@@ -372,5 +372,5 @@ dist\ZipKeeper-Setup-1.1.2-x64.exe  Inno Setup 生成的 Windows 安装程序
 - **广告位**：无任何广告、赞助位或跳转链接。
 - **窗口与 DPI**：清单声明 PerMonitorV2；启动时按工作区限制初始大小；拦截 `WM_GETMINMAXINFO` 使最大化严格适配任务栏工作区（已由界面测试断言）。
 - **文件关联与右键菜单**：经典菜单全部写入 `HKCU\Software`（`Software\Classes\ZipKeeper.Archive`、`Software\Classes\.<ext>\OpenWithProgids`、`Software\Classes\.<ext>\shell\ZipKeeper*`、`Software\Classes\*\shell\ZipKeeperCompress`、`Software\Classes\Directory\shell\ZipKeeperCompress`、`Software\Classes\Directory\Background\shell\ZipKeeperNew`、`Software\RegisteredApplications`、`Software\ZipKeeper\Capabilities`），无需管理员权限。禁用或卸载时仅清理 ZipKeeper 自己的键值，不覆盖已有的用户级扩展名默认值；安装程序通过 `--register-associations` / `--register-context-menu` 与 `--unregister-shell` 调用同一套实现。Windows 10/11 的默认程序（UserChoice）受系统保护，程序会尝试补齐用户级 `.ext` 默认值并登记到系统“默认应用”能力列表，最终默认项可能仍需用户在系统设置中确认。快捷解压（右键菜单/应用内）使用覆盖模式且不弹确认；需要选择覆盖策略时请使用“解压到...”。所有经典关联/右键动词均为单选触发（`MultiSelectModel=Single`）。
-- **Windows 11 现代右键菜单**：采用与 Bandizip 相同的架构——`src\ZipKeeper.ShellExtension\ZipKeeper.ShellExtension.cpp` 编译为原生 x64 COM DLL（静态 CRT，导出 `DllGetClassObject` / `DllCanUnloadNow` 等），实现 `IExplorerCommand` 与 `IEnumExplorerCommand`；`AppxManifest.template.xml` 声明 `windows.fileExplorerContextMenus`（`*`、`Directory`、`Directory\Background`）与 `com:SurrogateServer` 两个 COM 类，并通过 `AllowExternalContent` 稀疏包指向程序目录中的 DLL 与 `ZipKeeper.exe`。注册时先尝试签名 MSIX（`Add-AppxPackage -Path ... -ExternalLocation ...`），若本机未信任证书则回退为宽松清单注册（`Add-AppxPackage -Register AppxManifest.xml -ExternalLocation ...`，需要已开启 Windows“开发者模式”或已用 `installer\trust-dev-cert.ps1 -Machine` 将开发证书导入本机受信任存储）；两者都不可用时经典菜单仍保持可用并在设置界面提示原因。`Directory\Background` 的 `IShellItemArray` 在 `GetState`/`GetTitle` 阶段为空、在 `Invoke` 阶段才携带当前文件夹路径，扩展已按此行为处理；压缩包二级菜单根据 `IShellItemArray` 中选中项动态生成（多选时提供压缩菜单）。
+- **Windows 11 现代右键菜单**：采用与 Bandizip 相同的架构——`src\ZipKeeper.ShellExtension\ZipKeeper.ShellExtension.cpp` 编译为原生 x64 COM DLL（静态 CRT，导出 `DllGetClassObject` / `DllCanUnloadNow` 等），实现 `IExplorerCommand` 与 `IEnumExplorerCommand`；`AppxManifest.template.xml` 声明 `windows.fileExplorerContextMenus`（`*`、`Directory`、`Directory\Background`）与 `com:SurrogateServer` 两个 COM 类，并通过 `AllowExternalContent` 稀疏包指向外部目录。注册时程序先将扩展 DLL / MSIX / Manifest / 徽标复制到当前用户可写的 `%LOCALAPPDATA%\ZipKeeper\ShellExtension`，并在 `ZipKeeper.home`（UTF-8）中记录当前 `ZipKeeper.exe` 的完整路径；COM DLL 优先读取该文件定位并启动真实程序，因此程序位于 `C:\Program Files\ZipKeeper` 等只读目录时也无需管理员权限即可完成宽松注册（解决了 0x80070005“创建程序包元数据目录失败”问题）。注册时先尝试签名 MSIX（`Add-AppxPackage -Path ... -ExternalLocation ...`），若本机未信任证书则回退为宽松清单注册（`Add-AppxPackage -Register AppxManifest.xml -ExternalLocation ...`，需要已开启 Windows“开发者模式”或已用 `installer\trust-dev-cert.ps1 -Machine` 将开发证书导入本机受信任存储）；两者都不可用时经典菜单仍保持可用并在设置界面提示原因。停用/卸载时移除包并尽力清理 `%LOCALAPPDATA%\ZipKeeper\ShellExtension`。`Directory\Background` 的 `IShellItemArray` 在 `GetState`/`GetTitle` 阶段为空、在 `Invoke` 阶段才携带当前文件夹路径，扩展已按此行为处理；压缩包二级菜单根据 `IShellItemArray` 中选中项动态生成（多选时提供压缩菜单）。
 - **默认启动**：无参数启动时，如果设置中开启“恢复上次打开的压缩包”且上次退出时正处于某压缩包内，则重新打开它（若带密码无法静默恢复则回退到文件夹浏览）；否则进入“下载”文件夹（不存在则回退桌面/文档）。带 `--extract-here` / `--extract-folder` / `--extract-to` / `--compress` / `--new-archive` 启动时先执行对应操作；无界面注册参数（`--register-*` / `--unregister-*`）不创建窗口，直接以退出码 0/1 结束。

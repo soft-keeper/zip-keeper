@@ -1,6 +1,6 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$Version = "1.1.2",
+    [string]$Version = "1.1.3",
     [string]$PfxPath = "",
     [string]$PfxPassword = "ZipKeeper-Dev-2026",
     [string]$OutputDir = "",
