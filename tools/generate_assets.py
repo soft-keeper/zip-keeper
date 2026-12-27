@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import os
 import sys
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "src", "ZipKeeper", "Assets")
@@ -603,8 +603,10 @@ if len(sys.argv) > 1:
 
 
 def app_icon():
-    """Builds the app icon from assets/zip-keeper-new.png with a rounded-square
-    silhouette (kept transparent outside the corners for small sizes)."""
+    """Builds the app icon from assets/zip-keeper-new.png. The source alpha
+    channel is preserved and intersected with a rounded-square silhouette, so
+    transparent-background source icons stay transparent while opaque sources
+    still get transparent corners."""
     img = Image.open(APP_ICON_SOURCE).convert("RGBA")
     side = min(img.size)
     if img.size != (side, side):
@@ -618,7 +620,8 @@ def app_icon():
         (0, 0, size * 2 - 1, size * 2 - 1), radius=int(round(size * 2 * 0.22)), fill=255
     )
     mask = mask.resize((size, size), Image.LANCZOS)
-    img.putalpha(mask)
+    source_alpha = img.getchannel("A")
+    img.putalpha(ImageChops.multiply(source_alpha, mask))
     return img
 
 

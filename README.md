@@ -66,7 +66,7 @@
 
 发布好的自包含版本位于 `dist\ZipKeeper\`（也可直接分发/解压 `dist\ZipKeeper-win-x64.zip`；Windows 10/11 x64，无需安装 .NET 运行时或任何第三方软件）：
 
-> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.4-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
+> GitHub Actions 会在推送到 `main` 或发布 `v*` 标签时构建 Windows 版本；可在 Actions 页面的 `ZipKeeper-windows` Artifacts 或 GitHub Releases 下载 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.5-x64.exe`（`dist\` 目录不提交到 Git 仓库）。
 
 ```powershell
 # 直接启动（无参数时进入“下载”等文件夹浏览）
@@ -83,7 +83,7 @@
 也可以运行 Inno Setup 生成的安装程序：
 
 ```powershell
-.\dist\ZipKeeper-Setup-1.1.4-x64.exe
+.\dist\ZipKeeper-Setup-1.1.5-x64.exe
 ```
 
 - 默认按当前用户安装到 `%LOCALAPPDATA%\Programs\ZipKeeper`，无需管理员权限；
@@ -183,7 +183,7 @@ dotnet publish src/ZipKeeper/ZipKeeper.csproj -c Release -r win-x64 --self-conta
 
 # 构建 Windows 11 现代右键菜单扩展（原生 DLL + 稀疏 MSIX）到指定目录
 powershell -NoProfile -ExecutionPolicy Bypass -File src\ZipKeeper.ShellExtension\build.ps1 `
-  -Version 1.1.4 -OutputDir dist\ZipKeeper
+  -Version 1.1.5 -OutputDir dist\ZipKeeper
 ```
 
 > `dotnet build` / `dotnet publish` 本身不编译原生 ShellExtension；完整发布与安装包构建请使用 `installer\build.ps1`，它会自动编译 `ZipKeeper.ShellExtension.dll`、打包并签名 `ZipKeeper.ShellExtension.msix`，再一并写入 `dist\ZipKeeper\`、便携版 zip 与安装程序。
@@ -203,7 +203,7 @@ python tools\generate_assets.py
 
 ## Windows 安装程序与签名
 
-安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.4-x64.exe`。
+安装包使用 **Inno Setup 6** 构建，默认生成 `dist\ZipKeeper-Setup-1.1.5-x64.exe`。
 
 ### 安装程序构建
 
@@ -223,7 +223,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1
 
 | 参数 | 说明 |
 | --- | --- |
-| `-Version 1.1.4` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
+| `-Version 1.1.5` | 指定版本号（同时影响 exe 版本信息与安装包文件名） |
 | `-SkipPublish` | 复用 `dist\ZipKeeper\` 中已发布的文件，跳过 `dotnet publish` |
 | `-SkipSign` | 跳过主程序与安装程序签名（无需 Windows SDK / 证书） |
 | `-SkipPortableZip` | 不生成 `dist\ZipKeeper-win-x64.zip` |
@@ -266,7 +266,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File installer\trust-dev-cert.ps1
 
 - 触发条件：推送到 `main`、提交 Pull Request、推送 `v*` 标签，或在 Actions 页面手动运行 `workflow_dispatch`
 - 构建流程：检出代码 → 安装 .NET 5 SDK → 运行核心服务测试 → 安装 Inno Setup 6（如缺少）→ 执行 `installer\build.ps1` 完成自包含发布、签名、便携版 zip 与安装程序编译
-- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.4-x64.exe`）
+- 构建产物：在 workflow 运行页面的 Artifacts 中下载 `ZipKeeper-windows`（包含 `ZipKeeper-win-x64.zip` 与 `ZipKeeper-Setup-1.1.5-x64.exe`）
 - 发布 Release：推送 `v*` 标签时自动创建 GitHub Release 并附加上述 Windows 构建产物
 
 ## 自动化测试
@@ -351,7 +351,7 @@ installer\trust-dev-cert.ps1  当前用户信任/移除开发证书
 installer\certs\             默认自签名开发证书（PFX 与 CER）
 dist\ZipKeeper\               发布好的自包含 Windows x64 程序（含全部引擎）
 dist\ZipKeeper-win-x64.zip    同一份发布目录的压缩包
-dist\ZipKeeper-Setup-1.1.4-x64.exe  Inno Setup 生成的 Windows 安装程序
+dist\ZipKeeper-Setup-1.1.5-x64.exe  Inno Setup 生成的 Windows 安装程序
 ```
 
 ## 实现说明与已知限制
